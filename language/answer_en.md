@@ -1,6 +1,7 @@
 # Chunqiu Detector Solutions (Tracking the Latest Version) — English
 
 > Checked version: 4.6.2 (75) Updated: 2026-10-21
+> Merged: detection points 147–158 from 4.6.5 (78) and 159–163 from 4.6.6 (79) (merge date 2026-12-12).
 > Credits: [thanks list](/File/Doc/thanks.md) | For reference only; actual results vary by device/environment.
 > Some entries have an added "**Detection method**" (compiled from community testing and behaviour observation, it may deviate from the implementation and is for locating the problem only)
 > Document link: [github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -466,6 +467,21 @@ Unknown for now
 
 </details>
 
+<details><summary><b>PIF Property Forgery Detection (PifSpoof, 148 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+Cross-checks `ro.build.*`, `ro.product.*` against the security patch date, Bootloader state, and first-stage/second-stage property snapshots, in order to identify dynamic tampering of the system fingerprint by modules such as Play Integrity Fix (PIF).
+
+#### Solution
+
+- Avoid old PIF configuration files that blanket-overwrite low-level read-only properties; inject only on demand for the target package names (GMS / Vending), so as not to globally contaminate the process view of `com.chunqiunativecheck`.
+- Check for `resetprop` traces and make sure `ro.boot.vbmeta.digest` is logically self-consistent with the build fingerprint.
+
+---
+
+</details>
+
 ## 2. Mount View & Filesystem Consistency
 
 The criterion is the mutual contradiction between `mountinfo` / `statfs` / `statx` / `fdinfo` / `getdents64`, not the appearance of some keyword.
@@ -857,6 +873,35 @@ Flash back the official package; or hide these two files with PathMask.
 
 </details>
 
+<details><summary><b>ResourceProbe Sharded Probes (P00–P31, 151 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+Launches 33 `ResourceProbeActivity` components (empty probe components whose `onCreate` only calls `finish()`), which probe mount points, resource-path redirection, and injection-framework residue in shards across different component lifecycles and resource-loading contexts.
+
+#### Solution
+
+- Mount hiding must apply to the **global / all-process view** (kernel-level Umount); delayed hiding that only takes effect for `MainActivity` will be caught by the sharded probes.
+
+---
+
+</details>
+
+<details><summary><b>Standalone Mount Probe Process (`libcq_mount_view.so` / `:nms`, 154 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+A standalone service process `:nms` (`isolatedProcess=true` + `nativeService`) loads `libcq_mount_view.so` and registers the NDK Binder service `com.chunqiunativecheck.IMountView`. `onTransact` returns, directly from the isolated process's point of view, the `pid`, `uid`, `/proc/self/exe`, `/proc/self/attr/current` (SELinux context) and the complete `/proc/self/mountinfo`, for comparison against the main process.
+
+#### Solution
+
+- **Note**: LSPosed **cannot inject into** `isolatedProcess` (`:nms`, `:msi`, `:apd`); no pure Xposed module can modify the `:nms` reply.
+- **KSU / APatch**: Default unmounting for isolated processes must be enabled (Zygisk Next together with Shamiko / NoHello, or a kernel-level global unmount of `/data/adb` and of the module `overlayfs`/`tmpfs` mount points).
+
+---
+
+</details>
+
 ## 3. Processes, Namespaces & Permission State
 
 The criteria come from the `/proc/<pid>` topology, namespace links, cgroup, `getgroups`, and the process's own status.
@@ -1002,6 +1047,62 @@ Handling: check the hiding framework's / metamodule's changes to the namespace, 
 
 </details>
 
+<details><summary><b>KernelUid View Inconsistency Detection (149 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+Compares the UID/GID mapping views of the current process and its child processes through multiple paths (`/proc/self/status`, `getresuid`, the caller-side UID of Binder calls, and the UID reported back by the isolated process), in order to identify traces of cross-namespace or privilege-dropping forgery.
+
+#### Solution
+
+- Make sure the `umount` policy of the Root manager (KernelSU / APatch) takes effect properly, and avoid custom `uid_map` entries or abnormal namespace isolation configurations.
+
+---
+
+</details>
+
+<details><summary><b>PlatformCompat Flag Anomaly Detection (150 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+Reads the change-ID state of Android `PlatformCompat` (the platform compatibility framework) to determine whether the app compatibility policy has been forcibly modified through debug flags or system-service hooks.
+
+#### Solution
+
+- Restore the system-level `PlatformCompat` override settings (`adb shell cmd platform_compat reset-all com.chunqiunativecheck`) and disable the global debug-modification modules.
+
+---
+
+</details>
+
+<details><summary><b>Zygote Preload Probe (`:apd` / `nativeZygotePreloadCheck`, 155 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+Uses Android `AppZygote` (the `:apd` process) to run a native preload check before the app process is forked, probing whether `libzygisk.so` has been injected into the Zygote process space, or whether `LD_PRELOAD` / memory mappings have been modified.
+
+#### Solution
+
+- Use the latest version of **Zygisk Next** or **ReZygisk**, and make sure it properly cleans up memory mappings and anonymous executable pages during the `AppZygote` fork stage.
+
+---
+
+</details>
+
+<details><summary><b>Isolated-Process Binder Communication Integrity Check (163 · new in 4.6.6)</b></summary>
+
+#### Detection method
+
+The main process establishes session verification with five isolated/dedicated processes: `:msi`, `:nms`, `:apd`, `:fgp_probe`, `:fgetpriority_probe`. If any isolated process is frozen by the system, blocked by a hook, or returns a timeout, the environment is judged abnormal outright.
+
+#### Solution
+
+- Never use "tombstone / power-saving / process-freezing" modules to restrict the startup of `com.chunqiunativecheck` child processes; keep its background and associated-startup permissions working normally.
+
+---
+
+</details>
+
 ## 4. Direct Kernel-Interface Calls & Anti-Debug / Anti-Injection Behaviour
 
 The criteria come from the return values and timing of syscall, ptrace, prctl, mincore, seccomp, netlink and socket, bypassing the libc wrappers.
@@ -1133,6 +1234,22 @@ Caused by modifications of certain xp modules; you can also uninstall and change
 
 </details>
 
+<details><summary><b>BPF Forgery Detection (BpfSpoof, 147 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+Probes the mount state of eBPF programs, the return characteristics of BPF system calls, and traces of kernel memory / kprobe tampering (aimed at Root solutions that use eBPF to hide processes or files, or to modify system-call return values).
+
+#### Solution
+
+- **KSU·LKM / KSU·GKI**: Avoid experimental eBPF hiding modules that hook critical system calls (such as `getdents64`, `readlinkat`, `faccessat`); prefer native kernel-level unmounting of mount points (Umount).
+- **APatch**: Check for and disable non-essential KP (KernelPatch) eBPF hook modules.
+- **LSPosed / Frida**: Hook the corresponding JNI exit point so that it returns `0` / `false`.
+
+---
+
+</details>
+
 ## 5. Binary & Memory-Mapping Integrity
 
 The criteria are the comparison of `maps` against files on disk, ELF header/segment parsing, and the ownership of JNI function-table pointers.
@@ -1256,6 +1373,63 @@ The meaning of this entry is exactly "cheat-related files were detected on the d
 
 Under some path the ctime is earlier than the sampling clock, the tmpfs directory under `/mnt` is non-empty, and there are mountinfo id gaps (apex/art, `/data_mirror`, etc.), reported bit by bit
 This item is unstable
+
+</details>
+
+<details><summary><b>Java-Layer Integrity Detection (JavaLayer, 153 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+At the Java/ART layer, validates the critical class loader (`ClassLoader`), the entry addresses in the method table (`ArtMethod`), Xposed/LSPosed bridge-class characteristics, and Dex memory-mapping consistency.
+
+#### Solution
+
+- **LSPosed**: Enable the strict whitelist (select only the target scope; never select the system framework or this detection app); use Shamiko / Zygisk Next to hide Zygisk injection traces.
+- If this app must be hooked, converge return values only at the JNI boundary and avoid hooking high-frequency system Java APIs directly.
+
+---
+
+</details>
+
+<details><summary><b>VMP-Protected Native Detection (`CqVmpGate` / `liblongzevmcq.so`, 157 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+All core detection logic is computed inside the CFF protection shell of `liblongzevmcq.so`, then aggregated by 4 decision combiners in `CqVmpGate` to output the final risk flag, preventing reverse engineers from patching the logic by locating a single string or function.
+
+#### Solution
+
+- Patching deep inside the protection shell is not recommended; instead converge return values uniformly at the Java/Native boundary layer (the `NativeProbeGateway` exit, or the `com.mr.wkc` / `com.qex.fal` bridge layer), while keeping the `nativeCanaryHit` call sequence intact.
+
+---
+
+</details>
+
+<details><summary><b>Yuki Zygisk Specific Fingerprint Detection (`detectYukiZygisk()`, 160 · new in 4.6.6)</b></summary>
+
+#### Detection method
+
+Performs targeted scanning of anonymous memory-segment characteristics, residual symbols, and injection traces of a specific branch or modified build of Zygisk (YukiZygisk).
+
+#### Solution
+
+- Migrate to a mainstream maintained branch (such as **Zygisk Next** or **ReZygisk**) and use it with the latest hiding modules (Shamiko / NoHello); avoid obscure modified Zygisk builds whose signatures are already exposed.
+
+---
+
+</details>
+
+<details><summary><b>Merged Environment Self-Check (`CqVmpGate` 4.6.6 expanded rules, 162 · new in 4.6.6)</b></summary>
+
+#### Detection method
+
+Along with 13.99 MB of newly added protected code segments in `liblongzevmcq.so`, `detectFgetpriority` and `detectYukiZygisk` are folded into the joint verification of `CqVmpGate`, preventing single-point bypass.
+
+#### Solution
+
+- Why hook at all?
+
+---
 
 </details>
 
@@ -1633,6 +1807,20 @@ Use a key module and configure it, then see whether that solves it
 
 </details>
 
+<details><summary><b>SOTER Key Attestation Anomaly Detection (152 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+Invokes Tencent SOTER's biometric / secure key attestation chain and validates the integrity of the device's ATTK (Attestation Key) certificate chain and the signature state of the hardware security environment.
+
+#### Solution
+
+- Fake re-lock (spoofed relock)
+
+---
+
+</details>
+
 ## 8. Package Management, App Visibility & Install Traces
 
 The criteria come from the `pm`/PackageManager list, the `/sdcard/Android/data` directory, port visibility and fixed paths.
@@ -1810,6 +1998,34 @@ Please ignore this entry until the detection method is fixed or removed.
 
 </details>
 
+<details><summary><b>Read-Fault Source / StrictMode Side Channel (`:strict_control`, 156 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+The `:strict_control` process monitors file-read latency, page-fault timing characteristics, and `StrictMode` disk-I/O violation callbacks, in order to identify microsecond-level I/O latency anomalies caused by OverlayFS / FUSE / virtual-file-system redirection.
+
+#### Solution
+
+- Reduce unnecessary complex file-system redirection modules and use native mounts or kernel-level path hiding wherever possible.
+
+---
+
+</details>
+
+<details><summary><b>Process Scheduling Priority Side Channel (`detectFgetpriority(int, int)`, 159 · new in 4.6.6)</b></summary>
+
+#### Detection method
+
+Two isolated service processes are added: **`:fgp_probe`** (`FgpPriorityProbeService`, returning 5 status codes and 3 strings over `Messenger`) and **`:fgetpriority_probe`** (`FgetpriorityProbeService`, transporting `Parcel` over a raw Binder `onTransact`). They call `fgetpriority` across processes to obtain the scheduling priority (nice value) and process-group state, in order to identify abnormal process scheduling or priority shifts caused by a debugger/injector.
+
+#### Solution
+
+- Switch to HMA UID Fake
+
+---
+
+</details>
+
 ## 10. Local Services & Terminal Form Factor
 
 The criteria are local port occupancy, system service queries and tty form factor.
@@ -1907,6 +2123,34 @@ Some detections about emulators and virtual machines / model-changing behaviour 
 False positives on overseas Poco / Samsung devices (to be fixed).
 Community feedback: overseas Poco / Samsung models have false positives; on some devices using Scene also reports it.
 If it still reports after uninstalling the model-changing module, it is mostly caused by module residue / irreversible behaviour.
+
+</details>
+
+<details><summary><b>(Optional) Network Verification and Remote Configuration Delivery (`runVerifyIntegrity` / `selfCheckPing`, 158 · new in 4.6.5)</b></summary>
+
+#### Detection method
+
+At runtime, requests dynamic configuration and an encrypted string table (`getUpdateManifestUrl`) from a remote server, and uploads a device-environment summary plus integrity-check results.
+
+#### Solution
+
+- While offline, some detection items that depend on cloud-side rules will not trigger; when re-testing with networking enabled, make sure all the local hiding measures above are in place.
+
+---
+
+</details>
+
+<details><summary><b>Second-Stage Device Root Acquisition Check (`detectDeviceRootAcquired2(int)`, 161 · new in 4.6.6)</b></summary>
+
+#### Detection method
+
+On top of the original `detectDeviceRootAcquired`, a second detection entry point taking an integer parameter is added (`libchunqiunative.so` newly imports `dirfd`, `getresuid`, `strtoull`). Through directory file-descriptor traversal and verification of the process's real/effective/saved UID, it strengthens detection of hidden `su` daemons or residual Root handles.
+
+#### Solution
+
+- **KSU / APatch**: Make sure the target app is on the non-Root-granted list (the default policy) and enable `Umount modules`; clean up suspicious binaries and leftover sockets in temporary directories such as `/data/local/tmp`.
+
+---
 
 </details>
 

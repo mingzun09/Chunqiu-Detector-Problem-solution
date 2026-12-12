@@ -1,6 +1,7 @@
 # 春秋検出項目ソリューション（最新バージョン対応） — 日本語
 
 > 確認バージョン：4.6.2（75） 更新：2026-10-21
+> 統合済み：4.6.5（78）の検出点 147–158、4.6.6（79）の検出点 159–163（統合日 2026-12-12）。
 > 謝辞リスト / Credits：[謝辞一覧](/File/Doc/thanks.md) ｜ あくまで参考であり、具体的な結果は端末／環境によって異なります。
 > 一部の項目には「**検出方法**」を補足しています（コミュニティの実測と挙動観察に基づくもので、実装とは異なる可能性があり、問題の切り分けの参考程度です）
 > ドキュメントリンク：[github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -466,6 +467,19 @@ resetprop が改変されている。
 
 </details>
 
+<details><summary><b>PIF プロパティ偽造検出（PifSpoof、148・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+`ro.build.*`、`ro.product.*` とセキュリティパッチの日付、Bootloader の状態、第 1 段階／第 2 段階のプロパティスナップショットを突き合わせ、Play Integrity Fix（PIF）などのモジュールによるシステムフィンガープリントの動的な改ざんを識別します。
+
+#### 対策
+
+- 下層の読み取り専用プロパティを全量上書きする旧版 PIF 設定ファイルの使用を避け、対象のパッケージ名（GMS / Vending）に対してのみ必要に応じて注入し、`com.chunqiunativecheck` のプロセスビューをグローバルに汚染しないようにします。
+- `resetprop` の痕跡を確認し、`ro.boot.vbmeta.digest` とビルドフィンガープリントが論理的に整合していることを確認します。
+
+</details>
+
 ## 二、マウントビューとファイルシステムの整合性
 
 判定基準は `mountinfo` / `statfs` / `statx` / `fdinfo` / `getdents64` の間の相互矛盾であり、あるキーワードが出現することではありません。
@@ -859,6 +873,31 @@ Zygisk 実装モジュール の除外ポリシー「マウントのみ復元」
 
 </details>
 
+<details><summary><b>ResourceProbe 分割プローブ（P00–P31、151・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+33 個の `ResourceProbeActivity`（`onCreate` が `finish()` のみを実行する空のプローブコンポーネント）を起動し、異なるコンポーネントのライフサイクルとリソース読み込みのコンテキストにおいて、マウントポイント、リソースパスのリダイレクト、注入フレームワークの残留を分割して探査します。
+
+#### 対策
+
+- マウント隠蔽は**グローバル／全プロセスビュー**（カーネルレベルの Umount）に作用させる必要があり、`MainActivity` に対してのみ有効な遅延隠蔽は分割プローブに捕捉されます。
+
+</details>
+
+<details><summary><b>独立マウントプローブプロセス（`libcq_mount_view.so` / `:nms`、154・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+独立サービスプロセス `:nms`（`isolatedProcess=true` + `nativeService`）で `libcq_mount_view.so` をロードし、NDK Binder サービス `com.chunqiunativecheck.IMountView` を登録します。`onTransact` は隔離プロセス視点の `pid`、`uid`、`/proc/self/exe`、`/proc/self/attr/current`（SELinux コンテキスト）および完全な `/proc/self/mountinfo` をそのまま返し、メインプロセスと比較します。
+
+#### 対策
+
+- **注意**：LSPosed は `isolatedProcess`（`:nms`、`:msi`、`:apd`）に**注入できません**。純粋な Xposed モジュールでは `:nms` の応答を変更できません。
+- **KSU / APatch**：隔離プロセスに対する既定のアンマウントを有効にする必要があります（Zygisk Next と Shamiko / NoHello の併用、またはカーネル側での `/data/adb`、モジュールの `overlayfs`／`tmpfs` マウントポイントのグローバルアンマウント）。
+
+</details>
+
 ## 三、プロセス、名前空間と権限状態
 
 判定基準は `/proc/<pid>` のトポロジ、namespace リンク、cgroup、`getgroups`、自身の status から得られます。
@@ -1004,6 +1043,54 @@ Zygisk 実装モジュールの「リンカ機能」と「匿名メモリ機能�
 
 </details>
 
+<details><summary><b>KernelUid ビュー不整合検出（149・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+複数の経路（`/proc/self/status`、`getresuid`、Binder 呼び出し側の UID、および隔離プロセスが返す UID）で、現在のプロセスと子プロセスの UID/GID マッピングビューを比較し、名前空間をまたぐ、または降権による偽造の痕跡を識別します。
+
+#### 対策
+
+- Root マネージャー（KernelSU / APatch）の `umount` ポリシーが正常に機能していることを確認し、カスタムの `uid_map` や異常な名前空間隔離設定を避けます。
+
+</details>
+
+<details><summary><b>PlatformCompat スイッチ異常検出（150・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+Android `PlatformCompat`（プラットフォーム互換性フレームワーク）の変更 ID の状態を読み取り、デバッグスイッチまたはシステムサービスの Hook によってアプリの互換性ポリシーが強制的に変更されていないかを調べます。
+
+#### 対策
+
+- システムレベルの `PlatformCompat` 上書き設定を元に戻し（`adb shell cmd platform_compat reset-all com.chunqiunativecheck`）、グローバルなデバッグ改変モジュールを無効化します。
+
+</details>
+
+<details><summary><b>Zygote プリロードプローブ（`:apd` / `nativeZygotePreloadCheck`、155・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+Android `AppZygote`（`:apd` プロセス）を利用して、アプリプロセスが fork される前にネイティブのプリロード検査を実行し、Zygote プロセス空間に `libzygisk.so` が注入されているか、`LD_PRELOAD`／メモリマップが変更されていないかを探査します。
+
+#### 対策
+
+- 最新版の **Zygisk Next** または **ReZygisk** を使用し、`AppZygote` の fork 段階でメモリマップと匿名実行可能ページが正しくクリーンアップされることを確認します。
+
+</details>
+
+<details><summary><b>分離プロセス Binder 通信整合性検証（163・4.6.6 追加）</b></summary>
+
+#### 検出方法
+
+メインプロセスと `:msi`、`:nms`、`:apd`、`:fgp_probe`、`:fgetpriority_probe` の 5 つの隔離／専用プロセスとの間で session 検証を確立し、いずれかの隔離プロセスがシステムに凍結されたり、Hook で遮断されたり、タイムアウトを返したりした場合、直ちに環境異常と判定します。
+
+#### 対策
+
+- 「墓碑／省電／プロセスフリーズ」系のモジュールで `com.chunqiunativecheck` の子プロセスの起動を制限しないこと。バックグラウンドおよび関連起動の権限を正常に保ちます。
+
+</details>
+
 ## 四、カーネルインターフェース直接呼び出しとアンチデバッグ / アンチインジェクト動作
 
 判定基準は syscall、ptrace、prctl、mincore、seccomp、netlink、socket の戻り値とタイミングから得られ、libc のラッパーを迂回します。
@@ -1135,6 +1222,20 @@ LSPHook Framework を検出
 
 </details>
 
+<details><summary><b>BPF 偽造検出（BpfSpoof、147・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+eBPF プログラムのマウント状態、BPF システムコールの戻り値の特徴、およびカーネルメモリ／kprobe の改ざん痕跡を探査します（eBPF を使ってプロセスやファイルを隠す、またはシステムコールの戻り値を書き換える Root 手法を対象とします）。
+
+#### 対策
+
+- **KSU·LKM / KSU·GKI**：`getdents64`、`readlinkat`、`faccessat` などの重要なシステムコールをフックする実験的な eBPF 隠蔽モジュールの使用を避け、カーネルネイティブのマウントポイント解除（Umount）を優先します。
+- **APatch**：不要な KP（KernelPatch）の eBPF フックモジュールがないか確認し、無効化します。
+- **LSPosed / Frida**：対応する JNI 出口をフックして `0` / `false` を返します。
+
+</details>
+
 ## 五、バイナリとメモリマップの整合性
 
 判定基準は `maps` とディスク上のファイルの照合、ELF ヘッダ／セグメントの解析、JNI 関数テーブルのポインタの帰属です。
@@ -1258,6 +1359,55 @@ Zygisk 実装モジュールをアップグレード(http://github.com/Dr-TSNG/Z
 
 あるパス下の ctime がサンプリング時刻より早い、`/mnt` 下の tmpfs ディレクトリが空でない、mountinfo の id に欠落がある（apex/art、`/data_mirror` など）をビット単位で報告
 この項目には不安定性があります
+
+</details>
+
+<details><summary><b>Java 層整合性検出（JavaLayer、153・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+Java/ART 層で、重要なクラスローダ（`ClassLoader`）、メソッドテーブル（`ArtMethod`）のエントリアドレス、Xposed/LSPosed ブリッジクラスの特徴、および Dex メモリマップの整合性を検証します。
+
+#### 対策
+
+- **LSPosed**：厳格なホワイトリストを有効にします（対象スコープのみをチェックし、システムフレームワークや本検出 App は決してチェックしない）；Shamiko / Zygisk Next で Zygisk 注入の痕跡を隠します。
+- 本 App をフックする必要がある場合は、JNI 境界でのみ戻り値を収束させ、システムの高頻度 Java API を直接フックしないようにします。
+
+</details>
+
+<details><summary><b>VMP 化ネイティブ検出（`CqVmpGate` / `liblongzevmcq.so`、157・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+すべてのコア検出ロジックは `liblongzevmcq.so` の CFF 保護シェル内で演算された後、`CqVmpGate` の 4 つの判定マージャで集約されて最終的なリスクフラグが出力され、リバースエンジニアが単一の文字列や関数を突き止めてロジックを改変することを防ぎます。
+
+#### 対策
+
+- 保護シェルの内部に踏み込んでパッチを当てることは推奨しません。Java/Native 境界層（`NativeProbeGateway` の出口、または `com.mr.wkc` / `com.qex.fal` のブリッジ層）で戻り値を一律に収束させ、あわせて `nativeCanaryHit` の呼び出しシーケンスを完全に保ちます。
+
+</details>
+
+<details><summary><b>Yuki Zygisk 専用フィンガープリント検出（`detectYukiZygisk()`、160・4.6.6 追加）</b></summary>
+
+#### 検出方法
+
+特定のブランチや改版の Zygisk（YukiZygisk）のメモリ匿名セグメントの特徴、シンボル残留、注入痕跡に対して専用のスキャンを行います。
+
+#### 対策
+
+- 主流のメンテナンスブランチ（**Zygisk Next** や **ReZygisk** など）へ移行し、最新版の隠蔽モジュール（Shamiko / NoHello）と併用して、特徴が既に露出しているマイナーな改版 Zygisk の使用を避けます。
+
+</details>
+
+<details><summary><b>統合環境セルフチェック（`CqVmpGate` 4.6.6 拡張ルール、162・4.6.6 追加）</b></summary>
+
+#### 検出方法
+
+`liblongzevmcq.so` に 13.99 MB の保護コードセグメントが追加され、`detectFgetpriority` と `detectYukiZygisk` が `CqVmpGate` の連合検証に組み込まれ、単一点でのバイパスを防ぎます。
+
+#### 対策
+
+- なぜ hook するのか
 
 </details>
 
@@ -1634,6 +1784,18 @@ TrustedCertificateEntry の読み戻しバイトが元のバイトと等しく�
 
 </details>
 
+<details><summary><b>SOTER 鍵証明異常検出（152・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+テンセント SOTER の生体認証／セキュリティキー証明チェーンを呼び出し、端末の ATTK（Attestation Key）証明書チェーンの完全性とハードウェアセキュリティ環境の署名状態を検証します。
+
+#### 対策
+
+- 偽リロック
+
+</details>
+
 ## 八、パッケージ管理、アプリ可視性とインストール痕跡
 
 判定基準は `pm`/PackageManager のリスト、`/sdcard/Android/data` ディレクトリ、ポートの可視性と固定パスから得られます。
@@ -1811,6 +1973,30 @@ smaps のスキャンによるヒューリスティックで Zygisk 実装（特
 
 </details>
 
+<details><summary><b>読み取りフォールト源 / StrictMode サイドチャネル（`:strict_control`、156・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+`:strict_control` プロセスでファイル読み取りの遅延、ページフォールト（Page Fault）の所要時間特性、および `StrictMode` のディスク I/O 違反コールバックを監視し、OverlayFS / FUSE / 仮想ファイルシステムのリダイレクトに起因するマイクロ秒レベルの I/O 遅延異常を識別します。
+
+#### 対策
+
+- 不要で複雑なファイルシステムリダイレクトモジュールを減らし、できるだけネイティブマウントまたはカーネルレベルのパス隠蔽を使用します。
+
+</details>
+
+<details><summary><b>プロセススケジューリング優先度サイドチャネル（`detectFgetpriority(int, int)`、159・4.6.6 追加）</b></summary>
+
+#### 検出方法
+
+新たに 2 つの隔離サービスプロセス **`:fgp_probe`**（`FgpPriorityProbeService`、`Messenger` で 5 つのステータスコードと 3 つの文字列を返します）と **`:fgetpriority_probe`**（`FgetpriorityProbeService`、生の Binder `onTransact` で `Parcel` を伝送します）が追加されました。これらはプロセスをまたいで `fgetpriority` を呼び出し、スケジューリング優先度（nice 値）とプロセスグループの状態を取得して、異常なプロセススケジューリングやデバッガ／インジェクタによる優先度のずれを識別します。
+
+#### 対策
+
+- HMA UID Fake に変更する
+
+</details>
+
 ## 十、ローカルサービスとターミナル形態
 
 判定基準はローカルポートの占有、システムサービスの照会と tty の形態です。
@@ -1908,6 +2094,30 @@ Widevine（`MediaDrm`）が `securityLevel = L1` を報告し、`openSession()` 
 海外向け Poco／Samsung での誤検出状況（修復待ち）。
 コミュニティのフィードバック：海外機種の Poco / Samsung で誤検出がある；一部の端末で Scene を使っても報告される。
 機種偽装モジュールをアンインストールしてもなお報告される場合は、多くはモジュールの残留／行為の不可逆性によるものです。
+
+</details>
+
+<details><summary><b>（任意）ネットワーク検証とリモート設定配信（`runVerifyIntegrity` / `selfCheckPing`、158・4.6.5 追加）</b></summary>
+
+#### 検出方法
+
+実行時にリモートサーバへ動的設定と暗号化文字列テーブル（`getUpdateManifestUrl`）を要求し、端末環境の摘要と整合性検証結果を送信します。
+
+#### 対策
+
+- オフライン状態ではクラウド側のルールに依存する一部の検出項目は発火しません。ネットワーク接続下で再テストする際は、上記のローカル隠蔽策がすべて整っていることを確認する必要があります。
+
+</details>
+
+<details><summary><b>デバイス Root 取得の二次検証（`detectDeviceRootAcquired2(int)`、161・4.6.6 追加）</b></summary>
+
+#### 検出方法
+
+既存の `detectDeviceRootAcquired` を基に、整数引数を持つ二次探査エントリを追加しました（`libchunqiunative.so` が `dirfd`、`getresuid`、`strtoull` のインポートを新たに追加）。ディレクトリファイルディスクリプタの走査と、プロセスの実／実効／保存 UID の検証により、隠れた `su` デーモンや Root の残留ハンドルの検出を強化します。
+
+#### 対策
+
+- **KSU / APatch**：対象 App が Root 非許可リスト（既定のポリシー）にあることを確認し、`Umount modules` を有効にします；`/data/local/tmp` などの一時ディレクトリにある疑わしいバイナリと残留ソケットを削除します。
 
 </details>
 
