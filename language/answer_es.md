@@ -1,7 +1,6 @@
 # Soluciones a los problemas del detector Chunqiu (seguimiento de la última versión) — Español
 
-> Versión verificada: 4.6.2 (75) Actualización: 2026-10-21
-> Fusionado: puntos 147–157 de 4.6.5 (78) y 159–163 de 4.6.6 (79) — 16 puntos; el 158 se eliminó en la fuente revisada (fecha de fusión 2026-12-12).
+> Versión verificada: 4.6.6 (79) Actualización: 2026-12-12
 > Lista de créditos / Credits: [lista de agradecimientos](/File/Doc/thanks.md) | Solo como referencia; los resultados concretos varían según el dispositivo y el entorno.
 > Algunas entradas incluyen además el «**Método de detección**» (recopilado a partir de pruebas de la comunidad y de la observación del comportamiento; puede diferir de la implementación y sirve solo como referencia para localizar el problema)
 > Enlace del documento: [github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -888,7 +887,7 @@ Lanza 33 componentes `ResourceProbeActivity` (componentes de sonda vacíos cuyo 
 
 </details>
 
-<details><summary><b>Mount Namespace (`libcq_mount_view.so` / `:nms`) (154 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Mount Namespace</b></summary>
 
 #### Método de detección
 
@@ -1048,21 +1047,7 @@ Tratamiento: comprueba los cambios de namespace que hacen el framework de oculta
 
 </details>
 
-<details><summary><b>UID namespace mismatch for same UID (149 · nuevo en 4.6.5)</b></summary>
-
-#### Método de detección
-
-Compara las vistas de mapeo UID/GID del proceso actual y de sus procesos hijos por múltiples vías (`/proc/self/status`, `getresuid`, el UID del lado llamador de Binder y el UID devuelto por el proceso aislado), para identificar rastros de falsificación entre espacios de nombres o por reducción de privilegios.
-
-#### Solución
-
-- Asegúrese de que la política `umount` del gestor Root (KernelSU / APatch) surta efecto correctamente y evite `uid_map` personalizados o configuraciones anómalas de aislamiento de espacios de nombres.
-
----
-
-</details>
-
-<details><summary><b>Anomalía en los interruptores de PlatformCompat (150 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Anomalía en los interruptores de PlatformCompat</b></summary>
 
 #### Método de detección
 
@@ -1076,7 +1061,7 @@ Lee el estado de los ID de cambio de `PlatformCompat` de Android (marco de compa
 
 </details>
 
-<details><summary><b>Anomalía en el orden de bifurcación de App Zygote (`:apd` / `nativeZygotePreloadCheck`) (155 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Anomalía en el orden de bifurcación de App Zygote</b></summary>
 
 #### Método de detección
 
@@ -1084,7 +1069,7 @@ Utiliza `AppZygote` de Android (el proceso `:apd`) para ejecutar una comprobaci�
 
 #### Solución
 
-- Use la versión más reciente de **Zygisk Next** o **ReZygisk**, y asegúrese de que limpia correctamente los mapeos de memoria y las páginas ejecutables anónimas durante la fase de bifurcación de `AppZygote`.
+- Actualice el módulo Zygisk
 
 ---
 
@@ -1235,7 +1220,7 @@ Causado por la modificación de algunos módulos xp; también se puede desinstal
 
 </details>
 
-<details><summary><b>Falsificación de BPF (147 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Falsificación de BPF</b></summary>
 
 #### Método de detección
 
@@ -1377,7 +1362,7 @@ Este elemento presenta inestabilidad
 
 </details>
 
-<details><summary><b>Found LSPHook Framework / tabla de funciones JNI enganchada por terceros (Magisk/Zygisk/LSPosed) (153 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Found LSPHook Framework / tabla de funciones JNI enganchada por terceros (Magisk/Zygisk/LSPosed)</b></summary>
 
 #### Método de detección
 
@@ -1391,21 +1376,7 @@ En la capa Java/ART verifica el cargador de clases crítico (`ClassLoader`), las
 
 </details>
 
-<details><summary><b>Detección incompleta (`CqVmpGate` / `liblongzevmcq.so`) (157 · nuevo en 4.6.5)</b></summary>
-
-#### Método de detección
-
-Toda la lógica central de detección se calcula dentro del shell de protección CFF de `liblongzevmcq.so` y luego 4 combinadores de decisión de `CqVmpGate` la agregan para emitir la marca de riesgo final, impidiendo que los ingenieros inversos parcheen la lógica localizando una única cadena o función.
-
-#### Solución
-
-- No se recomienda parchear el interior del shell de protección; converja directamente los valores de retorno en la capa límite Java/Native (la salida de `NativeProbeGateway` o la capa puente `com.mr.wkc` / `com.qex.fal`), manteniendo intacta la secuencia de llamadas de `nativeCanaryHit`.
-
----
-
-</details>
-
-<details><summary><b>Yuki Zygisk encontrado (`detectYukiZygisk()`) (160 · nuevo en 4.6.6)</b></summary>
+<details><summary><b>Yuki Zygisk encontrado</b></summary>
 
 #### Método de detección
 
@@ -1414,20 +1385,6 @@ Realiza un escaneo específico de las características de los segmentos anónimo
 #### Solución
 
 - Migre a una rama de mantenimiento principal (como **Zygisk Next** o **ReZygisk**) y úsela con los módulos de ocultación más recientes (Shamiko / NoHello); evite las versiones modificadas minoritarias de Zygisk cuyas firmas ya están expuestas.
-
----
-
-</details>
-
-<details><summary><b>Detección incompleta (162 · nuevo en 4.6.6)</b></summary>
-
-#### Método de detección
-
-Junto con los 13,99 MB de segmentos de código protegido añadidos a `liblongzevmcq.so`, `detectFgetpriority` y `detectYukiZygisk` se integran en la verificación conjunta de `CqVmpGate`, lo que impide un bypass de punto único.
-
-#### Solución
-
-- ¿Y para qué hookear?
 
 ---
 
@@ -1807,20 +1764,6 @@ Usa el módulo de claves y, tras configurarlo, intenta resolverlo
 
 </details>
 
-<details><summary><b>TEE no fiable (152 · nuevo en 4.6.5)</b></summary>
-
-#### Método de detección
-
-Invoca la cadena de atestación de claves de seguridad / biometría SOTER de Tencent y verifica la integridad de la cadena de certificados ATTK (Attestation Key) del dispositivo y el estado de firma del entorno de seguridad hardware.
-
-#### Solución
-
-- Falso rebloqueo (relock falsificado)
-
----
-
-</details>
-
 ## VIII. Gestión de paquetes, visibilidad de apps y rastros de instalación
 
 El criterio proviene de las listas de `pm`/PackageManager, del directorio `/sdcard/Android/data`, de la visibilidad de puertos y de rutas fijas.
@@ -1998,7 +1941,7 @@ Ignora esta entrada hasta que el método de detección se corrija o se elimine.
 
 </details>
 
-<details><summary><b>Miscellaneous Check(12) (`:strict_control`) (156 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Miscellaneous Check(12)</b></summary>
 
 #### Método de detección
 
@@ -2012,7 +1955,7 @@ El proceso `:strict_control` monitoriza la latencia de lectura de archivos, las 
 
 </details>
 
-<details><summary><b>Fgetpriority encontrado (`detectFgetpriority(int, int)`) (159 · nuevo en 4.6.6)</b></summary>
+<details><summary><b>Fgetpriority encontrado</b></summary>
 
 #### Método de detección
 
@@ -2126,7 +2069,7 @@ Si sigue activándose tras desinstalar el módulo que cambia el dispositivo, en 
 
 </details>
 
-<details><summary><b>Device acquired Root permission (2) (`detectDeviceRootAcquired2(int)`) (161 · nuevo en 4.6.6)</b></summary>
+<details><summary><b>Device acquired Root permission</b></summary>
 
 #### Método de detección
 

@@ -1,7 +1,6 @@
 # Chunqiu Detector Solutions (Tracking the Latest Version) — English
 
-> Checked version: 4.6.2 (75) Updated: 2026-10-21
-> Merged: detection points 147–157 from 4.6.5 (78) and 159–163 from 4.6.6 (79) — 16 items; item 158 was dropped in the revised source (merge date 2026-12-12).
+> Checked version: 4.6.6 (79) Updated: 2026-12-12
 > Credits: [thanks list](/File/Doc/thanks.md) | For reference only; actual results vary by device/environment.
 > Some entries have an added "**Detection method**" (compiled from community testing and behaviour observation, it may deviate from the implementation and is for locating the problem only)
 > Document link: [github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -887,7 +886,7 @@ Launches 33 `ResourceProbeActivity` components (empty probe components whose `on
 
 </details>
 
-<details><summary><b>Mount Namespace (`libcq_mount_view.so` / `:nms`) (154 · new in 4.6.5)</b></summary>
+<details><summary><b>Mount Namespace</b></summary>
 
 #### Detection method
 
@@ -1047,21 +1046,7 @@ Handling: check the hiding framework's / metamodule's changes to the namespace, 
 
 </details>
 
-<details><summary><b>UID namespace mismatch for same UID (149 · new in 4.6.5)</b></summary>
-
-#### Detection method
-
-Compares the UID/GID mapping views of the current process and its child processes through multiple paths (`/proc/self/status`, `getresuid`, the caller-side UID of Binder calls, and the UID reported back by the isolated process), in order to identify traces of cross-namespace or privilege-dropping forgery.
-
-#### Solution
-
-- Make sure the `umount` policy of the Root manager (KernelSU / APatch) takes effect properly, and avoid custom `uid_map` entries or abnormal namespace isolation configurations.
-
----
-
-</details>
-
-<details><summary><b>PlatformCompat Flag Anomaly (150 · new in 4.6.5)</b></summary>
+<details><summary><b>PlatformCompat Flag Anomaly</b></summary>
 
 #### Detection method
 
@@ -1075,7 +1060,7 @@ Reads the change-ID state of Android `PlatformCompat` (the platform compatibilit
 
 </details>
 
-<details><summary><b>App Zygote fork-order anomaly (`:apd` / `nativeZygotePreloadCheck`) (155 · new in 4.6.5)</b></summary>
+<details><summary><b>App Zygote fork-order anomaly</b></summary>
 
 #### Detection method
 
@@ -1083,7 +1068,7 @@ Uses Android `AppZygote` (the `:apd` process) to run a native preload check befo
 
 #### Solution
 
-- Use the latest version of **Zygisk Next** or **ReZygisk**, and make sure it properly cleans up memory mappings and anonymous executable pages during the `AppZygote` fork stage.
+- Update the Zygisk module
 
 ---
 
@@ -1234,7 +1219,7 @@ Caused by modifications of certain xp modules; you can also uninstall and change
 
 </details>
 
-<details><summary><b>BPF Forgery (147 · new in 4.6.5)</b></summary>
+<details><summary><b>BPF Forgery</b></summary>
 
 #### Detection method
 
@@ -1376,7 +1361,7 @@ This item is unstable
 
 </details>
 
-<details><summary><b>Found LSPHook Framework / JNI function table hooked by a third party (Magisk/Zygisk/LSPosed) (153 · new in 4.6.5)</b></summary>
+<details><summary><b>Found LSPHook Framework / JNI function table hooked by a third party (Magisk/Zygisk/LSPosed)</b></summary>
 
 #### Detection method
 
@@ -1390,21 +1375,7 @@ Why hook Chunqiu at all?
 
 </details>
 
-<details><summary><b>Detection incomplete (`CqVmpGate` / `liblongzevmcq.so`) (157 · new in 4.6.5)</b></summary>
-
-#### Detection method
-
-All core detection logic is computed inside the CFF protection shell of `liblongzevmcq.so`, then aggregated by 4 decision combiners in `CqVmpGate` to output the final risk flag, preventing reverse engineers from patching the logic by locating a single string or function.
-
-#### Solution
-
-- Patching deep inside the protection shell is not recommended; instead converge return values uniformly at the Java/Native boundary layer (the `NativeProbeGateway` exit, or the `com.mr.wkc` / `com.qex.fal` bridge layer), while keeping the `nativeCanaryHit` call sequence intact.
-
----
-
-</details>
-
-<details><summary><b>Found Yuki Zygisk (`detectYukiZygisk()`) (160 · new in 4.6.6)</b></summary>
+<details><summary><b>Found Yuki Zygisk</b></summary>
 
 #### Detection method
 
@@ -1413,20 +1384,6 @@ Performs targeted scanning of anonymous memory-segment characteristics, residual
 #### Solution
 
 - Migrate to a mainstream maintained branch (such as **Zygisk Next** or **ReZygisk**) and use it with the latest hiding modules (Shamiko / NoHello); avoid obscure modified Zygisk builds whose signatures are already exposed.
-
----
-
-</details>
-
-<details><summary><b>Detection incomplete (`CqVmpGate` 4.6.6 expanded rules) (162 · new in 4.6.6)</b></summary>
-
-#### Detection method
-
-Along with 13.99 MB of newly added protected code segments in `liblongzevmcq.so`, `detectFgetpriority` and `detectYukiZygisk` are folded into the joint verification of `CqVmpGate`, preventing single-point bypass.
-
-#### Solution
-
-Why hook at all?
 
 ---
 
@@ -1806,20 +1763,6 @@ Use a key module and configure it, then see whether that solves it
 
 </details>
 
-<details><summary><b>TEE untrusted (152 · new in 4.6.5)</b></summary>
-
-#### Detection method
-
-Invokes Tencent SOTER's biometric / secure key attestation chain and validates the integrity of the device's ATTK (Attestation Key) certificate chain and the signature state of the hardware security environment.
-
-#### Solution
-
-Fake re-lock (spoofed relock)
-
----
-
-</details>
-
 ## 8. Package Management, App Visibility & Install Traces
 
 The criteria come from the `pm`/PackageManager list, the `/sdcard/Android/data` directory, port visibility and fixed paths.
@@ -1997,7 +1940,7 @@ Please ignore this entry until the detection method is fixed or removed.
 
 </details>
 
-<details><summary><b>Miscellaneous Check(12) (`:strict_control`) (156 · new in 4.6.5)</b></summary>
+<details><summary><b>Miscellaneous Check(12)</b></summary>
 
 #### Detection method
 
@@ -2011,7 +1954,7 @@ The `:strict_control` process monitors file-read latency, page-fault timing char
 
 </details>
 
-<details><summary><b>Found Fgetpriority (`detectFgetpriority(int, int)`) (159 · new in 4.6.6)</b></summary>
+<details><summary><b>Found Fgetpriority</b></summary>
 
 #### Detection method
 
@@ -2125,7 +2068,7 @@ If it still reports after uninstalling the model-changing module, it is mostly c
 
 </details>
 
-<details><summary><b>Device acquired Root permission (2) (`detectDeviceRootAcquired2(int)`) (161 · new in 4.6.6)</b></summary>
+<details><summary><b>Device acquired Root permission</b></summary>
 
 #### Detection method
 

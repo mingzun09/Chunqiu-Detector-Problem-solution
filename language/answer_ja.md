@@ -1,7 +1,6 @@
 # 春秋検出項目ソリューション（最新バージョン対応） — 日本語
 
-> 確認バージョン：4.6.2（75） 更新：2026-10-21
-> 統合済み：4.6.5（78）の検出点 147–157、4.6.6（79）の検出点 159–163（計 16 件。158 は改訂版で削除）（統合日 2026-12-12）。
+> 確認バージョン：4.6.6（79） 更新：2026-12-12
 > 謝辞リスト / Credits：[謝辞一覧](/File/Doc/thanks.md) ｜ あくまで参考であり、具体的な結果は端末／環境によって異なります。
 > 一部の項目には「**検出方法**」を補足しています（コミュニティの実測と挙動観察に基づくもので、実装とは異なる可能性があり、問題の切り分けの参考程度です）
 > ドキュメントリンク：[github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -885,7 +884,7 @@ Zygisk 実装モジュール の除外ポリシー「マウントのみ復元」
 
 </details>
 
-<details><summary><b>Mount Namespace（154・4.6.5 追加）</b></summary>
+<details><summary><b>Mount Namespace</b></summary>
 
 #### 検出方法
 
@@ -1043,19 +1042,7 @@ Zygisk 実装モジュールの「リンカ機能」と「匿名メモリ機能�
 
 </details>
 
-<details><summary><b>UID namespace mismatch for same UID（149・4.6.5 追加）</b></summary>
-
-#### 検出方法
-
-`/proc/self/status`、`getresuid`、Binder 呼び出し元の UID、および隔離プロセスが返す UID という複数経路で、現プロセスと子プロセスの UID/GID マッピングビューを比較し、名前空間を跨いだ偽造や権限降格を伴う偽造の痕跡を識別します。
-
-#### 対策
-
-- Root マネージャー（KernelSU / APatch）の `umount` ポリシーが正常に機能していることを確認し、カスタムの `uid_map` や異常な名前空間隔離設定を避けます。
-
-</details>
-
-<details><summary><b>PlatformCompat スイッチ異常（150・4.6.5 追加）</b></summary>
+<details><summary><b>PlatformCompat スイッチ異常</b></summary>
 
 #### 検出方法
 
@@ -1067,7 +1054,7 @@ Android の `PlatformCompat`（プラットフォーム互換性フレームワ�
 
 </details>
 
-<details><summary><b>App Zygote 分岐順序異常（155・4.6.5 追加）</b></summary>
+<details><summary><b>App Zygote 分岐順序異常</b></summary>
 
 #### 検出方法
 
@@ -1075,7 +1062,7 @@ Android の `AppZygote`（`:apd` プロセス）を利用し、アプリプロ�
 
 #### 対策
 
-- 最新版の **Zygisk Next** または **ReZygisk** を使用し、`AppZygote` の fork 段階でメモリマップと匿名実行可能ページが正しくクリーンアップされることを確保します。
+- Zygisk モジュールを更新する
 
 </details>
 
@@ -1222,7 +1209,7 @@ LSPHook Framework を検出
 
 </details>
 
-<details><summary><b>BPF 偽造（147・4.6.5 追加）</b></summary>
+<details><summary><b>BPF 偽造</b></summary>
 
 #### 検出方法
 
@@ -1362,7 +1349,7 @@ Zygisk 実装モジュールをアップグレード(http://github.com/Dr-TSNG/Z
 
 </details>
 
-<details><summary><b>Found LSPHook Framework / JNI 関数テーブルが第三者に Hook された (Magisk/Zygisk/LSPosed)（153・4.6.5 追加）</b></summary>
+<details><summary><b>Found LSPHook Framework / JNI 関数テーブルが第三者に Hook された (Magisk/Zygisk/LSPosed)</b></summary>
 
 #### 検出方法
 
@@ -1374,19 +1361,7 @@ Java/ART 層で、重要なクラスローダ（`ClassLoader`）、メソッド�
 
 </details>
 
-<details><summary><b>検出未完了（157・4.6.5 追加）</b></summary>
-
-#### 検出方法
-
-すべてのコア検出ロジックは `liblongzevmcq.so` の CFF 保護シェル内で演算された後、`CqVmpGate` の 4 つの判定マージャによって集約され、最終的なリスクフラグが出力されます。これにより、リバースエンジニアが単一の文字列や関数を特定してロジックをパッチすることを防ぎます。
-
-#### 対策
-
-- 保護シェル内部に深く入ってパッチを当てることは推奨されません。Java/Native 境界層（`NativeProbeGateway` の出口、または `com.mr.wkc` / `com.qex.fal` のブリッジ層）で戻り値を統一的に収束させ、同時に `nativeCanaryHit` の呼び出し順序を完全に保ちます。
-
-</details>
-
-<details><summary><b>Yuki Zygisk が見つかった（160・4.6.6 追加）</b></summary>
+<details><summary><b>Yuki Zygisk が見つかった</b></summary>
 
 #### 検出方法
 
@@ -1395,18 +1370,6 @@ Java/ART 層で、重要なクラスローダ（`ClassLoader`）、メソッド�
 #### 対策
 
 - 主流のメンテナンスブランチ（**Zygisk Next** や **ReZygisk** など）へ移行し、最新の隠蔽モジュール（Shamiko / NoHello）と併用して、特徴が既に露出しているマイナーな改変版 Zygisk の使用を避けます。
-
-</details>
-
-<details><summary><b>検出未完了（162・4.6.6 追加）</b></summary>
-
-#### 検出方法
-
-`liblongzevmcq.so` に 13.99 MB の保護コードセグメントが追加され、`detectFgetpriority` と `detectYukiZygisk` が `CqVmpGate` の連合検証に組み込まれ、単一点でのバイパスを防ぎます。
-
-#### 対策
-
-- なぜ Hook するのか
 
 </details>
 
@@ -1783,18 +1746,6 @@ TrustedCertificateEntry の読み戻しバイトが元のバイトと等しく�
 
 </details>
 
-<details><summary><b>TEE 信頼できない（152・4.6.5 追加）</b></summary>
-
-#### 検出方法
-
-Tencent SOTER の生体認証／セキュアキー証明チェーンを呼び出し、端末の ATTK（Attestation Key）証明書チェーンの完全性と、ハードウェアセキュリティ環境の署名状態を検証します。
-
-#### 対策
-
-- 偽リロック
-
-</details>
-
 ## 八、パッケージ管理、アプリ可視性とインストール痕跡
 
 判定基準は `pm`/PackageManager のリスト、`/sdcard/Android/data` ディレクトリ、ポートの可視性と固定パスから得られます。
@@ -1972,7 +1923,7 @@ smaps のスキャンによるヒューリスティックで Zygisk 実装（特
 
 </details>
 
-<details><summary><b>Miscellaneous Check(12)（156・4.6.5 追加）</b></summary>
+<details><summary><b>Miscellaneous Check(12)</b></summary>
 
 #### 検出方法
 
@@ -1984,7 +1935,7 @@ smaps のスキャンによるヒューリスティックで Zygisk 実装（特
 
 </details>
 
-<details><summary><b>Fgetpriority が見つかった（159・4.6.6 追加）</b></summary>
+<details><summary><b>Fgetpriority が見つかった</b></summary>
 
 #### 検出方法
 
@@ -2096,7 +2047,7 @@ Widevine（`MediaDrm`）が `securityLevel = L1` を報告し、`openSession()` 
 
 </details>
 
-<details><summary><b>Device acquired Root permission (2)（161・4.6.6 追加）</b></summary>
+<details><summary><b>Device acquired Root permission</b></summary>
 
 #### 検出方法
 

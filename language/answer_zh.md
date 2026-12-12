@@ -1,7 +1,6 @@
 # 春秋检测项解决方案（跟进最新版本）中文版
 
-> 核对版本：4.6.2（75）更新：2026-10-21
-> 已并入 4.6.5（78）检测点 147–157、4.6.6（79）检测点 159–163（共 16 条；158 已在新版中删除）（合并日期 2026-12-12）。
+> 核对版本：4.6.6（79）更新：2026-12-12
 > 致谢名单 / Credits：[致谢清单](/File/Doc/thanks.md) ｜ 仅供参考，具体结果因设备/环境而异。
 > 部分条目补充了「**检测方式**」（由社区实测与行为观察整理，可能与实现有偏差，仅供定位问题参考）
 > 文档链接：[github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -888,7 +887,7 @@ Magic Mount 对系统修改模块挂载生效
 
 </details>
 
-<details><summary><b>Mount Namespace（`libcq_mount_view.so` / `:nms`）（154 · 4.6.5 新增）</b></summary>
+<details><summary><b>Mount Namespace</b></summary>
 
 #### 检测方式
 
@@ -1048,21 +1047,7 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 </details>
 
-<details><summary><b>UID namespace mismatch for same UID（149 · 4.6.5 新增）</b></summary>
-
-#### 检测方式
-
-通过多路径（`/proc/self/status`、`getresuid`、Binder 调用端 UID 及隔离进程回传 UID）比对当前进程与子进程的 UID/GID 映射视图，识别跨命名空间或降权伪造痕迹。
-
-#### 解决办法
-
-- 确保 Root 管理器（KernelSU / APatch）的 `umount` 策略正常生效，避免自定义 `uid_map` 或异常的命名空间隔离配置。
-
----
-
-</details>
-
-<details><summary><b>PlatformCompat 开关异常检测（150 · 4.6.5 新增）</b></summary>
+<details><summary><b>PlatformCompat 开关异常检测</b></summary>
 
 #### 检测方式
 
@@ -1076,7 +1061,7 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 </details>
 
-<details><summary><b>App Zygote 分叉顺序异常（`:apd` / `nativeZygotePreloadCheck`）（155 · 4.6.5 新增）</b></summary>
+<details><summary><b>App Zygote 分叉顺序异常</b></summary>
 
 #### 检测方式
 
@@ -1084,7 +1069,7 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 #### 解决办法
 
-- 使用最新版本的 **Zygisk Next** 或 **ReZygisk**，确保其在 `AppZygote` 孵化阶段正确清理内存映射与匿名可执行页。
+- 更新Zygisk模块
 
 ---
 
@@ -1235,7 +1220,7 @@ KSU 免解（越狱）模式特征，或发现 ksu 相关进程 / 设备（热�
 
 </details>
 
-<details><summary><b>BPF 伪造（147 · 4.6.5 新增）</b></summary>
+<details><summary><b>BPF 伪造</b></summary>
 
 #### 检测方式
 
@@ -1383,7 +1368,7 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 </details>
 
-<details><summary><b>Found LSPHook Framework / JNI 函数表被第三方 Hook (Magisk/Zygisk/LSPosed)（153 · 4.6.5 新增）</b></summary>
+<details><summary><b>Found LSPHook Framework / JNI 函数表被第三方 Hook (Magisk/Zygisk/LSPosed)</b></summary>
 
 #### 检测方式
 
@@ -1397,21 +1382,7 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 </details>
 
-<details><summary><b>检测未完成（`CqVmpGate` / `liblongzevmcq.so`）（157 · 4.6.5 新增）</b></summary>
-
-#### 检测方式
-
-所有核心检测逻辑经过 `liblongzevmcq.so` 的 CFF 保护壳运算后，由 `CqVmpGate` 4 个判定合并器汇总输出最终风险标记，防止逆向人员通过定位单一字符串或函数修补逻辑。
-
-#### 解决办法
-
-- 不建议深入保护壳内部打补丁；直接在 Java/Native 边界层（`NativeProbeGateway` 出口或 `com.mr.wkc` / `com.qex.fal` 桥接层）统一收敛返回值，同时保持 `nativeCanaryHit` 调用序列完整。
-
----
-
-</details>
-
-<details><summary><b>找到了Yuki Zygisk （`detectYukiZygisk()`）（160 · 4.6.6 新增）</b></summary>
+<details><summary><b>找到了Yuki Zygisk </b></summary>
 
 #### 检测方式
 
@@ -1420,20 +1391,6 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 #### 解决办法
 
 - 迁移至主流维护分支（如 **Zygisk Next** 或 **ReZygisk**），配合最新版隐藏模块（Shamiko / NoHello）使用，避免使用特征已暴露的小众改版 Zygisk。
-
----
-
-</details>
-
-<details><summary><b>检测未完成（`CqVmpGate` 4.6.6 扩容规则）（162 · 4.6.6 新增）</b></summary>
-
-#### 检测方式
-
-随 `liblongzevmcq.so` 新增 13.99 MB 保护代码段，将 `detectFgetpriority` 与 `detectYukiZygisk` 纳入 `CqVmpGate` 联合校验，防止单点绕过。
-
-#### 解决办法
-
-- 为什么要Hook呢
 
 ---
 
@@ -1813,20 +1770,6 @@ TrustedCertificateEntry 读回字节与原始字节不等
 
 </details>
 
-<details><summary><b>TEE不可信（152 · 4.6.5 新增）</b></summary>
-
-#### 检测方式
-
-调用腾讯 SOTER 生物识别/安全密钥证明链路，校验设备 ATTK（Attestation Key）证书链完整性及硬件安全环境签名状态。
-
-#### 解决办法
-
-- 伪回锁
-
----
-
-</details>
-
 ## 八、包管理、应用可见性与安装痕迹
 
 判据来自 `pm`/PackageManager 列表、`/sdcard/Android/data` 目录、端口可见性与固定路径。
@@ -2005,7 +1948,7 @@ iQoo/Vivo 用户注意：`/apex/com.android.virt/bin/su` 会被命中 → 移走
 
 </details>
 
-<details><summary><b>Miscellaneous Check(12)（`:strict_control`）（156 · 4.6.5 新增）</b></summary>
+<details><summary><b>Miscellaneous Check(12)</b></summary>
 
 #### 检测方式
 
@@ -2019,11 +1962,11 @@ iQoo/Vivo 用户注意：`/apex/com.android.virt/bin/su` 会被命中 → 移走
 
 </details>
 
-<details><summary><b>找到了Fgetpriority（`detectFgetpriority(int, int)`）（159 · 4.6.6 新增）</b></summary>
+<details><summary><b>找到了Fgetpriority</b></summary>
 
 #### 检测方式
 
-新增两个隔离服务进程 **`:fgp_probe`**（`FgpPriorityProbeService`，基于 `Messenger` 回传 5 个状态码与 3 个字符串）与 **`:fgetpriority_probe`**（`FgetpriorityProbeService`，基于裸 Binder `onTransact` 传输 `Parcel`），跨进程调用 `fgetpriority` 获取调度优先级（nice 值）与进程组状态，识别异常进程调度或调试器/注入器导致的优先级偏移。
+两个隔离服务进程 **`:fgp_probe`**（`FgpPriorityProbeService`，基于 `Messenger` 回传 5 个状态码与 3 个字符串）与 **`:fgetpriority_probe`**（`FgetpriorityProbeService`，基于裸 Binder `onTransact` 传输 `Parcel`），跨进程调用 `fgetpriority` 获取调度优先级（nice 值）与进程组状态，识别异常进程调度或调试器/注入器导致的优先级偏移。
 
 #### 解决办法
 
@@ -2133,7 +2076,7 @@ Widevine（`MediaDrm`）报告 `securityLevel = L1`、`openSession()` 抛 `NotPr
 
 </details>
 
-<details><summary><b>Device acquired Root permission (2)（`detectDeviceRootAcquired2(int)`）（161 · 4.6.6 新增）</b></summary>
+<details><summary><b>Device acquired Root permission</b></summary>
 
 #### 检测方式
 
