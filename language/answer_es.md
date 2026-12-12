@@ -1,6 +1,7 @@
 # Soluciones a los problemas del detector Chunqiu (seguimiento de la última versión) — Español
 
 > Versión verificada: 4.6.2 (75) Actualización: 2026-10-21
+> Fusionado: puntos 147–157 de 4.6.5 (78) y 159–163 de 4.6.6 (79) — 16 puntos; el 158 se eliminó en la fuente revisada (fecha de fusión 2026-12-12).
 > Lista de créditos / Credits: [lista de agradecimientos](/File/Doc/thanks.md) | Solo como referencia; los resultados concretos varían según el dispositivo y el entorno.
 > Algunas entradas incluyen además el «**Método de detección**» (recopilado a partir de pruebas de la comunidad y de la observación del comportamiento; puede diferir de la implementación y sirve solo como referencia para localizar el problema)
 > Enlace del documento: [github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -466,6 +467,21 @@ Por ahora desconocido
 
 </details>
 
+<details><summary><b>Environment spoofing (148 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Compara de forma cruzada `ro.build.*`, `ro.product.*` con la fecha del parche de seguridad, el estado del Bootloader y las instantáneas de propiedades de primera/segunda fase, para identificar la manipulación dinámica de la huella del sistema por parte de módulos como Play Integrity Fix (PIF).
+
+#### Solución
+
+- Evite los archivos de configuración antiguos de PIF que sobrescriben en bloque propiedades de solo lectura de bajo nivel; inyecte solo bajo demanda para los nombres de paquete objetivo (GMS / Vending), para no contaminar globalmente la vista del proceso `com.chunqiunativecheck`.
+- Compruebe los rastros de `resetprop` y asegúrese de que `ro.boot.vbmeta.digest` sea coherente con la lógica de la huella de compilación.
+
+---
+
+</details>
+
 ## II. Vista de montaje y consistencia del sistema de archivos
 
 El criterio son las contradicciones mutuas entre `mountinfo` / `statfs` / `statx` / `fdinfo` / `getdents64`, no la aparición de una palabra clave concreta.
@@ -858,6 +874,35 @@ Vuelve a flashear el paquete oficial; o oculta estos dos archivos con PathMask.
 
 </details>
 
+<details><summary><b>Detección incompleta (151 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Lanza 33 componentes `ResourceProbeActivity` (componentes de sonda vacíos cuyo `onCreate` solo ejecuta `finish()`), que sondean por fragmentos los puntos de montaje, la redirección de rutas de recursos y los restos de marcos de inyección en distintos ciclos de vida de componentes y contextos de carga de recursos.
+
+#### Solución
+
+- La ocultación de montajes debe aplicarse a la **vista global / de todos los procesos** (Umount a nivel de núcleo); una ocultación diferida que solo afecte a `MainActivity` será capturada por las sondas fragmentadas.
+
+---
+
+</details>
+
+<details><summary><b>Mount Namespace (`libcq_mount_view.so` / `:nms`) (154 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Un proceso de servicio independiente `:nms` (`isolatedProcess=true` + `nativeService`) carga `libcq_mount_view.so` y registra el servicio Binder NDK `com.chunqiunativecheck.IMountView`. `onTransact` devuelve directamente, desde la perspectiva del proceso aislado, el `pid`, el `uid`, `/proc/self/exe`, `/proc/self/attr/current` (contexto SELinux) y el `/proc/self/mountinfo` completo, para compararlos con el proceso principal.
+
+#### Solución
+
+- **Atención**: LSPosed **no puede inyectar** en `isolatedProcess` (`:nms`, `:msi`, `:apd`); ningún módulo puramente Xposed puede modificar la respuesta de `:nms`.
+- **KSU / APatch**: debe activarse el desmontaje por defecto para los procesos aislados (Zygisk Next junto con Shamiko / NoHello, o un desmontaje global a nivel de núcleo de `/data/adb` y de los puntos de montaje `overlayfs`/`tmpfs` de los módulos).
+
+---
+
+</details>
+
 ## III. Procesos, espacios de nombres y estado de permisos
 
 El criterio proviene de la topología de `/proc/<pid>`, los enlaces de namespace, el cgroup, `getgroups` y el propio status.
@@ -1003,6 +1048,62 @@ Tratamiento: comprueba los cambios de namespace que hacen el framework de oculta
 
 </details>
 
+<details><summary><b>UID namespace mismatch for same UID (149 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Compara las vistas de mapeo UID/GID del proceso actual y de sus procesos hijos por múltiples vías (`/proc/self/status`, `getresuid`, el UID del lado llamador de Binder y el UID devuelto por el proceso aislado), para identificar rastros de falsificación entre espacios de nombres o por reducción de privilegios.
+
+#### Solución
+
+- Asegúrese de que la política `umount` del gestor Root (KernelSU / APatch) surta efecto correctamente y evite `uid_map` personalizados o configuraciones anómalas de aislamiento de espacios de nombres.
+
+---
+
+</details>
+
+<details><summary><b>Anomalía en los interruptores de PlatformCompat (150 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Lee el estado de los ID de cambio de `PlatformCompat` de Android (marco de compatibilidad de plataforma) para determinar si la política de compatibilidad de la aplicación ha sido modificada a la fuerza mediante interruptores de depuración o ganchos en servicios del sistema.
+
+#### Solución
+
+- Restaure la configuración de anulación de `PlatformCompat` a nivel de sistema (`adb shell cmd platform_compat reset-all com.chunqiunativecheck`) y desactive los módulos de modificación global por depuración.
+
+---
+
+</details>
+
+<details><summary><b>Anomalía en el orden de bifurcación de App Zygote (`:apd` / `nativeZygotePreloadCheck`) (155 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Utiliza `AppZygote` de Android (el proceso `:apd`) para ejecutar una comprobación nativa de precarga antes de que se bifurque el proceso de la aplicación, sondeando si `libzygisk.so` ha sido inyectado en el espacio del proceso Zygote o si se han modificado `LD_PRELOAD` / los mapeos de memoria.
+
+#### Solución
+
+- Use la versión más reciente de **Zygisk Next** o **ReZygisk**, y asegúrese de que limpia correctamente los mapeos de memoria y las páginas ejecutables anónimas durante la fase de bifurcación de `AppZygote`.
+
+---
+
+</details>
+
+<details><summary><b>Detección incompleta (163 · nuevo en 4.6.6)</b></summary>
+
+#### Método de detección
+
+El proceso principal establece una verificación de sesión con los cinco procesos aislados/dedicados `:msi`, `:nms`, `:apd`, `:fgp_probe`, `:fgetpriority_probe`; si cualquiera de ellos es congelado por el sistema, bloqueado por un Hook o devuelve un tiempo de espera agotado, el entorno se considera anómalo de inmediato.
+
+#### Solución
+
+- No use nunca módulos de «tumba / ahorro de energía / congelación de procesos» para limitar el arranque de los procesos hijos de `com.chunqiunativecheck`; mantenga normales sus permisos de segundo plano y de arranque asociado.
+
+---
+
+</details>
+
 ## IV. Llamadas directas a interfaces del kernel y comportamiento anti-depuración y anti-inyección
 
 El criterio proviene de los valores de retorno y la temporización de syscall, ptrace, prctl, mincore, seccomp, netlink y socket, esquivando el envoltorio de libc.
@@ -1134,6 +1235,22 @@ Causado por la modificación de algunos módulos xp; también se puede desinstal
 
 </details>
 
+<details><summary><b>Falsificación de BPF (147 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Sondea el estado de montaje de los programas eBPF, las características de retorno de las llamadas al sistema BPF y los rastros de manipulación de memoria del núcleo / de sondas (dirigido a soluciones Root que ocultan procesos o archivos mediante eBPF, o que modifican los valores de retorno de las llamadas al sistema).
+
+#### Solución
+
+- **KSU·LKM / KSU·GKI**: evite los módulos experimentales de ocultación por eBPF que enganchan llamadas al sistema críticas (como `getdents64`, `readlinkat`, `faccessat`); dé prioridad al desmontaje nativo a nivel de núcleo de los puntos de montaje (Umount).
+- **APatch**: compruebe y desactive los módulos de gancho eBPF de KP (KernelPatch) que no sean necesarios.
+- **LSPosed / Frida**: enganche la salida JNI correspondiente para que devuelva `0` / `false`.
+
+---
+
+</details>
+
 ## V. Integridad de binarios y mapeos de memoria
 
 El criterio es la comparación de `maps` con los archivos en disco, el análisis de cabeceras / segmentos ELF y la pertenencia de los punteros de la tabla de funciones JNI.
@@ -1257,6 +1374,62 @@ El significado de esta entrada es «se detectaron en el dispositivo archivos rel
 
 El ctime de cierta ruta es anterior al reloj de muestreo, el directorio tmpfs bajo `/mnt` no está vacío, y los huecos de id de mountinfo (apex/art, `/data_mirror`, etc.) se informan por bits
 Este elemento presenta inestabilidad
+
+</details>
+
+<details><summary><b>Found LSPHook Framework / tabla de funciones JNI enganchada por terceros (Magisk/Zygisk/LSPosed) (153 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+En la capa Java/ART verifica el cargador de clases crítico (`ClassLoader`), las direcciones de entrada de la tabla de métodos (`ArtMethod`), las características de las clases puente de Xposed/LSPosed y la coherencia del mapeo en memoria de Dex.
+
+#### Solución
+
+- ¿Y para qué hookear Chunqiu?
+
+---
+
+</details>
+
+<details><summary><b>Detección incompleta (`CqVmpGate` / `liblongzevmcq.so`) (157 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Toda la lógica central de detección se calcula dentro del shell de protección CFF de `liblongzevmcq.so` y luego 4 combinadores de decisión de `CqVmpGate` la agregan para emitir la marca de riesgo final, impidiendo que los ingenieros inversos parcheen la lógica localizando una única cadena o función.
+
+#### Solución
+
+- No se recomienda parchear el interior del shell de protección; converja directamente los valores de retorno en la capa límite Java/Native (la salida de `NativeProbeGateway` o la capa puente `com.mr.wkc` / `com.qex.fal`), manteniendo intacta la secuencia de llamadas de `nativeCanaryHit`.
+
+---
+
+</details>
+
+<details><summary><b>Yuki Zygisk encontrado (`detectYukiZygisk()`) (160 · nuevo en 4.6.6)</b></summary>
+
+#### Método de detección
+
+Realiza un escaneo específico de las características de los segmentos anónimos de memoria, los símbolos residuales y los rastros de inyección de una rama o versión modificada concreta de Zygisk (YukiZygisk).
+
+#### Solución
+
+- Migre a una rama de mantenimiento principal (como **Zygisk Next** o **ReZygisk**) y úsela con los módulos de ocultación más recientes (Shamiko / NoHello); evite las versiones modificadas minoritarias de Zygisk cuyas firmas ya están expuestas.
+
+---
+
+</details>
+
+<details><summary><b>Detección incompleta (162 · nuevo en 4.6.6)</b></summary>
+
+#### Método de detección
+
+Junto con los 13,99 MB de segmentos de código protegido añadidos a `liblongzevmcq.so`, `detectFgetpriority` y `detectYukiZygisk` se integran en la verificación conjunta de `CqVmpGate`, lo que impide un bypass de punto único.
+
+#### Solución
+
+- ¿Y para qué hookear?
+
+---
 
 </details>
 
@@ -1634,6 +1807,20 @@ Usa el módulo de claves y, tras configurarlo, intenta resolverlo
 
 </details>
 
+<details><summary><b>TEE no fiable (152 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+Invoca la cadena de atestación de claves de seguridad / biometría SOTER de Tencent y verifica la integridad de la cadena de certificados ATTK (Attestation Key) del dispositivo y el estado de firma del entorno de seguridad hardware.
+
+#### Solución
+
+- Falso rebloqueo (relock falsificado)
+
+---
+
+</details>
+
 ## VIII. Gestión de paquetes, visibilidad de apps y rastros de instalación
 
 El criterio proviene de las listas de `pm`/PackageManager, del directorio `/sdcard/Android/data`, de la visibilidad de puertos y de rutas fijas.
@@ -1811,6 +1998,34 @@ Ignora esta entrada hasta que el método de detección se corrija o se elimine.
 
 </details>
 
+<details><summary><b>Miscellaneous Check(12) (`:strict_control`) (156 · nuevo en 4.6.5)</b></summary>
+
+#### Método de detección
+
+El proceso `:strict_control` monitoriza la latencia de lectura de archivos, las características temporales de los fallos de página (Page Fault) y las devoluciones de violación de E/S de disco de `StrictMode`, para identificar anomalías de latencia de E/S a nivel de microsegundos provocadas por la redirección de OverlayFS / FUSE / sistemas de archivos virtuales.
+
+#### Solución
+
+- Reduzca los módulos innecesarios de redirección compleja del sistema de archivos y use en lo posible montajes nativos u ocultación de rutas a nivel de núcleo.
+
+---
+
+</details>
+
+<details><summary><b>Fgetpriority encontrado (`detectFgetpriority(int, int)`) (159 · nuevo en 4.6.6)</b></summary>
+
+#### Método de detección
+
+Se añaden dos procesos de servicio aislados: **`:fgp_probe`** (`FgpPriorityProbeService`, que devuelve 5 códigos de estado y 3 cadenas mediante `Messenger`) y **`:fgetpriority_probe`** (`FgetpriorityProbeService`, que transporta `Parcel` mediante un `onTransact` Binder directo). Llaman a `fgetpriority` entre procesos para obtener la prioridad de planificación (valor nice) y el estado del grupo de procesos, e identificar planificaciones anómalas o desviaciones de prioridad provocadas por un depurador/inyector.
+
+#### Solución
+
+- Cambiar a HMA UID Fake
+
+---
+
+</details>
+
 ## X. Servicios locales y forma de la terminal
 
 El criterio es la ocupación de puertos locales, la consulta de servicios del sistema y la forma del tty.
@@ -1908,6 +2123,20 @@ Algunas detecciones de emulador / máquina virtual, de comportamiento de cambio 
 Falsos positivos en dispositivos extranjeros Poco / Samsung (pendiente de corrección).
 Reporte de la comunidad: en modelos de ultramar Poco / Samsung hay falsos positivos; en algunos dispositivos, usar Scene también lo activa.
 Si sigue activándose tras desinstalar el módulo que cambia el dispositivo, en la mayoría de los casos se debe a restos del módulo o a comportamientos irreversibles.
+
+</details>
+
+<details><summary><b>Device acquired Root permission (2) (`detectDeviceRootAcquired2(int)`) (161 · nuevo en 4.6.6)</b></summary>
+
+#### Método de detección
+
+Sobre el `detectDeviceRootAcquired` original se añade un segundo punto de entrada de sondeo con parámetro entero (`libchunqiunative.so` importa ahora `dirfd`, `getresuid`, `strtoull`); mediante el recorrido con descriptores de directorio y la verificación de los UID real/efectivo/guardado del proceso, refuerza la detección de demonios `su` ocultos o de manejadores Root residuales.
+
+#### Solución
+
+- **KSU / APatch**: asegúrese de que la app objetivo está en la lista de no autorizados para Root (política por defecto) y active `Umount modules`; limpie los binarios sospechosos y los sockets residuales en directorios temporales como `/data/local/tmp`.
+
+---
 
 </details>
 

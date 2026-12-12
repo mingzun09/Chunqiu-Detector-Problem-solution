@@ -1,6 +1,7 @@
 # 春秋检测项解决方案（跟进最新版本）中文版
 
 > 核对版本：4.6.2（75）更新：2026-10-21
+> 已并入 4.6.5（78）检测点 147–157、4.6.6（79）检测点 159–163（共 16 条；158 已在新版中删除）（合并日期 2026-12-12）。
 > 致谢名单 / Credits：[致谢清单](/File/Doc/thanks.md) ｜ 仅供参考，具体结果因设备/环境而异。
 > 部分条目补充了「**检测方式**」（由社区实测与行为观察整理，可能与实现有偏差，仅供定位问题参考）
 > 文档链接：[github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -466,6 +467,21 @@ resetprop 被修改。
 
 </details>
 
+<details><summary><b>Environment spoofing（148 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+交叉比对 `ro.build.*`、`ro.product.*` 与安全补丁日期、Bootloader 状态、第一阶段/第二阶段属性快照，识别 Play Integrity Fix (PIF) 等模块对系统指纹的动态篡改。
+
+#### 解决办法
+
+- 避免使用全量覆盖底层只读属性的旧版 PIF 配置文件，仅针对目标包名（GMS / Vending）按需注入，避免全局污染 `com.chunqiunativecheck` 进程视图。
+- 检查 `resetprop` 痕迹，确保 `ro.boot.vbmeta.digest` 与构建指纹逻辑自洽。
+
+---
+
+</details>
+
 ## 二、挂载视图与文件系统一致性
 
 判据是 `mountinfo` / `statfs` / `statx` / `fdinfo` / `getdents64` 之间的相互矛盾，而不是出现某个关键词。
@@ -858,6 +874,35 @@ Magic Mount 对系统修改模块挂载生效
 
 </details>
 
+<details><summary><b>检测未完成（151 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+启动 33 个 `ResourceProbeActivity`（`onCreate` 仅执行 `finish()` 的空探针组件），在不同组件生命周期与资源加载上下文中分片探测挂载点、资源路径重定向及注入框架残余。
+
+#### 解决办法
+
+- 挂载隐藏必须作用于**全局/全进程视图**（内核级 Umount），仅针对 `MainActivity` 生效的延迟隐藏会被分片探针捕获。
+
+---
+
+</details>
+
+<details><summary><b>Mount Namespace（`libcq_mount_view.so` / `:nms`）（154 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+通过独立服务进程 `:nms`（`isolatedProcess=true` + `nativeService`）加载 `libcq_mount_view.so`，注册 NDK Binder 服务 `com.chunqiunativecheck.IMountView`。`onTransact` 直接回传隔离进程视角的 `pid`、`uid`、`/proc/self/exe`、`/proc/self/attr/current`（SELinux 上下文）及完整 `/proc/self/mountinfo`，与主进程比对。
+
+#### 解决办法
+
+- **注意**：LSPosed **无法注入** `isolatedProcess`（`:nms`、`:msi`、`:apd`），任何纯 Xposed 模块均无法修改 `:nms` 回包。
+- **KSU / APatch**：必须开启针对隔离进程的默认卸载（Zygisk Next 配合 Shamiko / NoHello，或内核态全局卸载 `/data/adb`、模块 `overlayfs`/`tmpfs` 挂载点）。
+
+---
+
+</details>
+
 ## 三、进程、命名空间与权限状态
 
 判据来自 `/proc/<pid>` 拓扑、namespace 链接、cgroup、`getgroups`、自身 status。
@@ -1003,6 +1048,62 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 </details>
 
+<details><summary><b>UID namespace mismatch for same UID（149 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+通过多路径（`/proc/self/status`、`getresuid`、Binder 调用端 UID 及隔离进程回传 UID）比对当前进程与子进程的 UID/GID 映射视图，识别跨命名空间或降权伪造痕迹。
+
+#### 解决办法
+
+- 确保 Root 管理器（KernelSU / APatch）的 `umount` 策略正常生效，避免自定义 `uid_map` 或异常的命名空间隔离配置。
+
+---
+
+</details>
+
+<details><summary><b>PlatformCompat 开关异常检测（150 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+读取 Android `PlatformCompat`（平台兼容性框架）变更 ID 状态，排查是否通过调试开关或系统服务 Hook 强制修改了应用兼容性策略。
+
+#### 解决办法
+
+- 还原系统级 `PlatformCompat` 覆盖设置（`adb shell cmd platform_compat reset-all com.chunqiunativecheck`），关闭全局调试修改模块。
+
+---
+
+</details>
+
+<details><summary><b>App Zygote 分叉顺序异常（`:apd` / `nativeZygotePreloadCheck`）（155 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+利用 Android `AppZygote`（`:apd` 进程）在应用进程孵化前执行原生预加载检查，探测 Zygote 进程空间内是否已被注入 `libzygisk.so` 或修改过 `LD_PRELOAD` / 内存映射。
+
+#### 解决办法
+
+- 使用最新版本的 **Zygisk Next** 或 **ReZygisk**，确保其在 `AppZygote` 孵化阶段正确清理内存映射与匿名可执行页。
+
+---
+
+</details>
+
+<details><summary><b>检测未完成（163 · 4.6.6 新增）</b></summary>
+
+#### 检测方式
+
+主进程与 `:msi`、`:nms`、`:apd`、`:fgp_probe`、`:fgetpriority_probe` 五个隔离/专用进程建立 session 校验，若任一隔离进程被系统冻结、Hook 阻断或返回超时，直接判定环境异常。
+
+#### 解决办法
+
+- 切勿使用「墓碑/省电/进程冻结」类模块限制 `com.chunqiunativecheck` 的子进程启动，保持其后台与关联启动权限正常
+
+---
+
+</details>
+
 ## 四、内核接口直调与反调试 / 反注入行为
 
 判据来自 syscall、ptrace、prctl、mincore、seccomp、netlink、socket 的返回值与时序，绕开 libc 包装。
@@ -1131,6 +1232,22 @@ KSU 免解（越狱）模式特征，或发现 ksu 相关进程 / 设备（热�
 检测到 LSPHook Framework
 
 某些 xp 模块修改导致，也可卸载更换 LSP 模块。
+
+</details>
+
+<details><summary><b>BPF 伪造（147 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+探测 eBPF 程序挂载状态、BPF 系统调用返回特征及内核内存/探针篡改痕迹（针对基于 eBPF 隐藏进程、文件或修改系统调用返回值的 Root 方案）。
+
+#### 解决办法
+
+- **KSU·LKM / KSU·GKI**：避免使用挂钩关键系统调用（如 `getdents64`、`readlinkat`、`faccessat`）的实验性 eBPF 隐藏模块；优先使用内核原生挂载点卸载（Umount）。
+- **APatch**：检查并关闭非必要的 KP（KernelPatch）eBPF 钩子模块。
+- **LSPosed / Frida**：Hook 对应 JNI 出口返回 `0` / `false`。
+
+---
 
 </details>
 
@@ -1263,6 +1380,62 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 某路径下ctime 早于取样时钟、`/mnt` 下 tmpfs 目录非空、mountinfo id 缺口（apex/art、`/data_mirror` 等）按位上报
 此项存在不稳定性
+
+</details>
+
+<details><summary><b>Found LSPHook Framework / JNI 函数表被第三方 Hook (Magisk/Zygisk/LSPosed)（153 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+在 Java/ART 层校验关键类加载器（`ClassLoader`）、方法表（`ArtMethod`）入口地址、Xposed/LSPosed 桥接类特征及 Dex 内存映射一致性。
+
+#### 解决办法
+
+- 为什么要Hook春秋呢
+
+---
+
+</details>
+
+<details><summary><b>检测未完成（`CqVmpGate` / `liblongzevmcq.so`）（157 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+所有核心检测逻辑经过 `liblongzevmcq.so` 的 CFF 保护壳运算后，由 `CqVmpGate` 4 个判定合并器汇总输出最终风险标记，防止逆向人员通过定位单一字符串或函数修补逻辑。
+
+#### 解决办法
+
+- 不建议深入保护壳内部打补丁；直接在 Java/Native 边界层（`NativeProbeGateway` 出口或 `com.mr.wkc` / `com.qex.fal` 桥接层）统一收敛返回值，同时保持 `nativeCanaryHit` 调用序列完整。
+
+---
+
+</details>
+
+<details><summary><b>找到了Yuki Zygisk （`detectYukiZygisk()`）（160 · 4.6.6 新增）</b></summary>
+
+#### 检测方式
+
+针对特定分支或改版 Zygisk（YukiZygisk）的内存匿名段特征、符号残留及注入痕迹进行专项扫描。
+
+#### 解决办法
+
+- 迁移至主流维护分支（如 **Zygisk Next** 或 **ReZygisk**），配合最新版隐藏模块（Shamiko / NoHello）使用，避免使用特征已暴露的小众改版 Zygisk。
+
+---
+
+</details>
+
+<details><summary><b>检测未完成（`CqVmpGate` 4.6.6 扩容规则）（162 · 4.6.6 新增）</b></summary>
+
+#### 检测方式
+
+随 `liblongzevmcq.so` 新增 13.99 MB 保护代码段，将 `detectFgetpriority` 与 `detectYukiZygisk` 纳入 `CqVmpGate` 联合校验，防止单点绕过。
+
+#### 解决办法
+
+- 为什么要Hook呢
+
+---
 
 </details>
 
@@ -1640,6 +1813,20 @@ TrustedCertificateEntry 读回字节与原始字节不等
 
 </details>
 
+<details><summary><b>TEE不可信（152 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+调用腾讯 SOTER 生物识别/安全密钥证明链路，校验设备 ATTK（Attestation Key）证书链完整性及硬件安全环境签名状态。
+
+#### 解决办法
+
+- 伪回锁
+
+---
+
+</details>
+
 ## 八、包管理、应用可见性与安装痕迹
 
 判据来自 `pm`/PackageManager 列表、`/sdcard/Android/data` 目录、端口可见性与固定路径。
@@ -1818,6 +2005,34 @@ iQoo/Vivo 用户注意：`/apex/com.android.virt/bin/su` 会被命中 → 移走
 
 </details>
 
+<details><summary><b>Miscellaneous Check(12)（`:strict_control`）（156 · 4.6.5 新增）</b></summary>
+
+#### 检测方式
+
+通过 `:strict_control` 进程监控文件读取延迟、页错误（Page Fault）耗时特征及 `StrictMode` 磁盘 I/O 违规回调，识别 OverlayFS / FUSE / 虚拟文件系统重定向带来的微秒级 I/O 延迟异常。
+
+#### 解决办法
+
+- 减少不必要的复杂文件系统重定向模块，尽量使用原生挂载或内核级路径隐藏。
+
+---
+
+</details>
+
+<details><summary><b>找到了Fgetpriority（`detectFgetpriority(int, int)`）（159 · 4.6.6 新增）</b></summary>
+
+#### 检测方式
+
+新增两个隔离服务进程 **`:fgp_probe`**（`FgpPriorityProbeService`，基于 `Messenger` 回传 5 个状态码与 3 个字符串）与 **`:fgetpriority_probe`**（`FgetpriorityProbeService`，基于裸 Binder `onTransact` 传输 `Parcel`），跨进程调用 `fgetpriority` 获取调度优先级（nice 值）与进程组状态，识别异常进程调度或调试器/注入器导致的优先级偏移。
+
+#### 解决办法
+
+- 更换为HMA UID Fake
+
+---
+
+</details>
+
 ## 十、本地服务与终端形态
 
 判据是本地端口占用、系统服务查询与 tty 形态。
@@ -1915,6 +2130,20 @@ Widevine（`MediaDrm`）报告 `securityLevel = L1`、`openSession()` 抛 `NotPr
 在国外设备 Poco/三星误报情况（待修复）。
 社区反馈：海外机型 Poco / 三星有误报；部分设备使用 Scene 也会报。
 卸载改机模块后仍报，多是模块残留/行为不可逆导致。
+
+</details>
+
+<details><summary><b>Device acquired Root permission (2)（`detectDeviceRootAcquired2(int)`）（161 · 4.6.6 新增）</b></summary>
+
+#### 检测方式
+
+在原有 `detectDeviceRootAcquired` 基础上新增带整型参数的二次探测入口（`libchunqiunative.so` 新增导入 `dirfd`、`getresuid`、`strtoull`），通过目录文件描述符遍历与进程真实/有效/保存 UID 核验，强化对隐蔽 `su` 守护进程或 Root 残留句柄的检出。
+
+#### 解决办法
+
+- **KSU / APatch**：确保目标 App 处于非 Root 授权列表（默认策略），开启 `Umount modules`；清理 `/data/local/tmp` 等临时目录下的可疑二进制文件与残留套接字。
+
+---
 
 </details>
 
