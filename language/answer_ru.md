@@ -1,7 +1,6 @@
 # Решения проблем детектора Chunqiu (отслеживание актуальной версии) — Русский
 
-> Проверяемая версия: 4.6.2(75), обновление: 2026-10-21
-> Объединено: пункты 147–157 из 4.6.5 (78) и 159–163 из 4.6.6 (79) — 16 пунктов; пункт 158 удалён в пересмотренном источнике (дата слияния 2026-12-12).
+> Проверяемая версия: 4.6.6(79), обновление: 2026-12-12
 > Список благодарностей / Credits: [список благодарностей](/File/Doc/thanks.md) ｜ только для справки, конкретный результат зависит от устройства и окружения.
 > В часть статей добавлен «**Метод обнаружения**» (составлен по замерам сообщества и наблюдению за поведением, может расходиться с реализацией и служит лишь подсказкой для локализации проблемы)
 > Ссылка на документ: [github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -888,7 +887,7 @@ Magic Mount действует на монтирование системоиз�
 
 </details>
 
-<details><summary><b>Mount Namespace (`libcq_mount_view.so` / `:nms`) (154 · новое в 4.6.5)</b></summary>
+<details><summary><b>Mount Namespace</b></summary>
 
 #### Метод обнаружения
 
@@ -1048,21 +1047,7 @@ Magic Mount действует на монтирование системоиз�
 
 </details>
 
-<details><summary><b>UID namespace mismatch for same UID (149 · новое в 4.6.5)</b></summary>
-
-#### Метод обнаружения
-
-Сопоставляет представления отображения UID/GID текущего процесса и дочерних процессов по нескольким путям (`/proc/self/status`, `getresuid`, UID вызывающей стороны Binder и UID, возвращаемый изолированным процессом), выявляя следы подделки между пространствами имён или при понижении привилегий.
-
-#### Решение
-
-Убедитесь, что политика `umount` менеджера Root (KernelSU / APatch) корректно действует; избегайте пользовательских `uid_map` и аномальных конфигураций изоляции пространств имён.
-
----
-
-</details>
-
-<details><summary><b>Аномалия переключателей PlatformCompat (150 · новое в 4.6.5)</b></summary>
+<details><summary><b>Аномалия переключателей PlatformCompat</b></summary>
 
 #### Метод обнаружения
 
@@ -1076,7 +1061,7 @@ Magic Mount действует на монтирование системоиз�
 
 </details>
 
-<details><summary><b>Аномалия порядка форка App Zygote (`:apd` / `nativeZygotePreloadCheck`) (155 · новое в 4.6.5)</b></summary>
+<details><summary><b>Аномалия порядка форка App Zygote</b></summary>
 
 #### Метод обнаружения
 
@@ -1084,7 +1069,7 @@ Magic Mount действует на монтирование системоиз�
 
 #### Решение
 
-Используйте последнюю версию **Zygisk Next** или **ReZygisk** и убедитесь, что на стадии форка `AppZygote` она корректно очищает отображения памяти и анонимные исполняемые страницы.
+Обновите модуль Zygisk
 
 ---
 
@@ -1235,7 +1220,7 @@ Magic Mount действует на монтирование системоиз�
 
 </details>
 
-<details><summary><b>Подделка BPF (147 · новое в 4.6.5)</b></summary>
+<details><summary><b>Подделка BPF</b></summary>
 
 #### Метод обнаружения
 
@@ -1377,7 +1362,7 @@ ctime некоторого пути раньше момента выборки, 
 
 </details>
 
-<details><summary><b>Found LSPHook Framework / таблица функций JNI перехвачена третьей стороной (Magisk/Zygisk/LSPosed) (153 · новое в 4.6.5)</b></summary>
+<details><summary><b>Found LSPHook Framework / таблица функций JNI перехвачена третьей стороной (Magisk/Zygisk/LSPosed)</b></summary>
 
 #### Метод обнаружения
 
@@ -1391,21 +1376,7 @@ ctime некоторого пути раньше момента выборки, 
 
 </details>
 
-<details><summary><b>Обнаружение не завершено (`CqVmpGate` / `liblongzevmcq.so`) (157 · новое в 4.6.5)</b></summary>
-
-#### Метод обнаружения
-
-Вся основная логика проверок вычисляется внутри защитного CFF-шелла `liblongzevmcq.so`, после чего 4 объединителя решений `CqVmpGate` сводят результат в итоговый флаг риска, не позволяя реверс-инженерам пропатчить логику, найдя одну строку или функцию.
-
-#### Решение
-
-Патчить внутренности защитного шелла не рекомендуется; сходите возвращаемые значения единообразно на граничном слое Java/Native (выход `NativeProbeGateway` или мостовой слой `com.mr.wkc` / `com.qex.fal`), сохраняя целостность последовательности вызовов `nativeCanaryHit`.
-
----
-
-</details>
-
-<details><summary><b>Найден Yuki Zygisk (`detectYukiZygisk()`) (160 · новое в 4.6.6)</b></summary>
+<details><summary><b>Найден Yuki Zygisk</b></summary>
 
 #### Метод обнаружения
 
@@ -1414,20 +1385,6 @@ ctime некоторого пути раньше момента выборки, 
 #### Решение
 
 Перейдите на основную поддерживаемую ветку (например, **Zygisk Next** или **ReZygisk**) и используйте её с последними модулями скрытия (Shamiko / NoHello); избегайте малоизвестных модифицированных сборок Zygisk, чьи сигнатуры уже раскрыты.
-
----
-
-</details>
-
-<details><summary><b>Обнаружение не завершено (расширенные правила `CqVmpGate` 4.6.6) (162 · новое в 4.6.6)</b></summary>
-
-#### Метод обнаружения
-
-Вместе с 13.99 МБ нового защищённого кода в `liblongzevmcq.so` проверки `detectFgetpriority` и `detectYukiZygisk` включены в совместную верификацию `CqVmpGate`, что исключает обход в одной точке.
-
-#### Решение
-
-А зачем вообще hook?
 
 ---
 
@@ -1807,20 +1764,6 @@ TRICKY_DATA="/data/adb/tricky_store"
 
 </details>
 
-<details><summary><b>TEE не заслуживает доверия (152 · новое в 4.6.5)</b></summary>
-
-#### Метод обнаружения
-
-Обращается к цепочке аттестации биометрии/защищённых ключей Tencent SOTER и проверяет целостность цепочки сертификатов ATTK (Attestation Key) устройства и состояние подписи аппаратной безопасной среды.
-
-#### Решение
-
-Поддельная повторная блокировка (fake relock)
-
----
-
-</details>
-
 ## VIII. Управление пакетами, видимость приложений и следы установки
 
 Критерии берутся из списка `pm`/PackageManager, каталога `/sdcard/Android/data`, видимости портов и фиксированных путей.
@@ -1998,7 +1941,7 @@ TRICKY_DATA="/data/adb/tricky_store"
 
 </details>
 
-<details><summary><b>Miscellaneous Check(12) (`:strict_control`) (156 · новое в 4.6.5)</b></summary>
+<details><summary><b>Miscellaneous Check(12)</b></summary>
 
 #### Метод обнаружения
 
@@ -2012,7 +1955,7 @@ TRICKY_DATA="/data/adb/tricky_store"
 
 </details>
 
-<details><summary><b>Найден Fgetpriority (`detectFgetpriority(int, int)`) (159 · новое в 4.6.6)</b></summary>
+<details><summary><b>Найден Fgetpriority</b></summary>
 
 #### Метод обнаружения
 
@@ -2128,7 +2071,7 @@ TRICKY_DATA="/data/adb/tricky_store"
 
 ---
 
-<details><summary><b>Device acquired Root permission (2) (`detectDeviceRootAcquired2(int)`) (161 · новое в 4.6.6)</b></summary>
+<details><summary><b>Device acquired Root permission</b></summary>
 
 #### Метод обнаружения
 
