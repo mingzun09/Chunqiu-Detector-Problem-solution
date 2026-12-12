@@ -1,7 +1,7 @@
 # Chunqiu Detector Solutions (Tracking the Latest Version) — English
 
 > Checked version: 4.6.2 (75) Updated: 2026-10-21
-> Merged: detection points 147–158 from 4.6.5 (78) and 159–163 from 4.6.6 (79) (merge date 2026-12-12).
+> Merged: detection points 147–157 from 4.6.5 (78) and 159–163 from 4.6.6 (79) — 16 items; item 158 was dropped in the revised source (merge date 2026-12-12).
 > Credits: [thanks list](/File/Doc/thanks.md) | For reference only; actual results vary by device/environment.
 > Some entries have an added "**Detection method**" (compiled from community testing and behaviour observation, it may deviate from the implementation and is for locating the problem only)
 > Document link: [github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -467,7 +467,7 @@ Unknown for now
 
 </details>
 
-<details><summary><b>PIF Property Forgery Detection (PifSpoof, 148 · new in 4.6.5)</b></summary>
+<details><summary><b>Environment spoofing (148 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -873,7 +873,7 @@ Flash back the official package; or hide these two files with PathMask.
 
 </details>
 
-<details><summary><b>ResourceProbe Sharded Probes (P00–P31, 151 · new in 4.6.5)</b></summary>
+<details><summary><b>Detection incomplete (151 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -887,7 +887,7 @@ Launches 33 `ResourceProbeActivity` components (empty probe components whose `on
 
 </details>
 
-<details><summary><b>Standalone Mount Probe Process (`libcq_mount_view.so` / `:nms`, 154 · new in 4.6.5)</b></summary>
+<details><summary><b>Mount Namespace (`libcq_mount_view.so` / `:nms`) (154 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -1047,7 +1047,7 @@ Handling: check the hiding framework's / metamodule's changes to the namespace, 
 
 </details>
 
-<details><summary><b>KernelUid View Inconsistency Detection (149 · new in 4.6.5)</b></summary>
+<details><summary><b>UID namespace mismatch for same UID (149 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -1061,7 +1061,7 @@ Compares the UID/GID mapping views of the current process and its child processe
 
 </details>
 
-<details><summary><b>PlatformCompat Flag Anomaly Detection (150 · new in 4.6.5)</b></summary>
+<details><summary><b>PlatformCompat Flag Anomaly (150 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -1075,7 +1075,7 @@ Reads the change-ID state of Android `PlatformCompat` (the platform compatibilit
 
 </details>
 
-<details><summary><b>Zygote Preload Probe (`:apd` / `nativeZygotePreloadCheck`, 155 · new in 4.6.5)</b></summary>
+<details><summary><b>App Zygote fork-order anomaly (`:apd` / `nativeZygotePreloadCheck`) (155 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -1089,7 +1089,7 @@ Uses Android `AppZygote` (the `:apd` process) to run a native preload check befo
 
 </details>
 
-<details><summary><b>Isolated-Process Binder Communication Integrity Check (163 · new in 4.6.6)</b></summary>
+<details><summary><b>Detection incomplete (163 · new in 4.6.6)</b></summary>
 
 #### Detection method
 
@@ -1097,7 +1097,7 @@ The main process establishes session verification with five isolated/dedicated p
 
 #### Solution
 
-- Never use "tombstone / power-saving / process-freezing" modules to restrict the startup of `com.chunqiunativecheck` child processes; keep its background and associated-startup permissions working normally.
+- Never use "tombstone / power-saving / process-freezing" modules to restrict the startup of `com.chunqiunativecheck` child processes; keep its background and associated-startup permissions working normally
 
 ---
 
@@ -1234,7 +1234,7 @@ Caused by modifications of certain xp modules; you can also uninstall and change
 
 </details>
 
-<details><summary><b>BPF Forgery Detection (BpfSpoof, 147 · new in 4.6.5)</b></summary>
+<details><summary><b>BPF Forgery (147 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -1376,7 +1376,7 @@ This item is unstable
 
 </details>
 
-<details><summary><b>Java-Layer Integrity Detection (JavaLayer, 153 · new in 4.6.5)</b></summary>
+<details><summary><b>Found LSPHook Framework / JNI function table hooked by a third party (Magisk/Zygisk/LSPosed) (153 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -1384,14 +1384,13 @@ At the Java/ART layer, validates the critical class loader (`ClassLoader`), the 
 
 #### Solution
 
-- **LSPosed**: Enable the strict whitelist (select only the target scope; never select the system framework or this detection app); use Shamiko / Zygisk Next to hide Zygisk injection traces.
-- If this app must be hooked, converge return values only at the JNI boundary and avoid hooking high-frequency system Java APIs directly.
+Why hook Chunqiu at all?
 
 ---
 
 </details>
 
-<details><summary><b>VMP-Protected Native Detection (`CqVmpGate` / `liblongzevmcq.so`, 157 · new in 4.6.5)</b></summary>
+<details><summary><b>Detection incomplete (`CqVmpGate` / `liblongzevmcq.so`) (157 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -1405,7 +1404,7 @@ All core detection logic is computed inside the CFF protection shell of `liblong
 
 </details>
 
-<details><summary><b>Yuki Zygisk Specific Fingerprint Detection (`detectYukiZygisk()`, 160 · new in 4.6.6)</b></summary>
+<details><summary><b>Found Yuki Zygisk (`detectYukiZygisk()`) (160 · new in 4.6.6)</b></summary>
 
 #### Detection method
 
@@ -1419,7 +1418,7 @@ Performs targeted scanning of anonymous memory-segment characteristics, residual
 
 </details>
 
-<details><summary><b>Merged Environment Self-Check (`CqVmpGate` 4.6.6 expanded rules, 162 · new in 4.6.6)</b></summary>
+<details><summary><b>Detection incomplete (`CqVmpGate` 4.6.6 expanded rules) (162 · new in 4.6.6)</b></summary>
 
 #### Detection method
 
@@ -1427,7 +1426,7 @@ Along with 13.99 MB of newly added protected code segments in `liblongzevmcq.so`
 
 #### Solution
 
-- Why hook at all?
+Why hook at all?
 
 ---
 
@@ -1807,7 +1806,7 @@ Use a key module and configure it, then see whether that solves it
 
 </details>
 
-<details><summary><b>SOTER Key Attestation Anomaly Detection (152 · new in 4.6.5)</b></summary>
+<details><summary><b>TEE untrusted (152 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -1815,7 +1814,7 @@ Invokes Tencent SOTER's biometric / secure key attestation chain and validates t
 
 #### Solution
 
-- Fake re-lock (spoofed relock)
+Fake re-lock (spoofed relock)
 
 ---
 
@@ -1998,7 +1997,7 @@ Please ignore this entry until the detection method is fixed or removed.
 
 </details>
 
-<details><summary><b>Read-Fault Source / StrictMode Side Channel (`:strict_control`, 156 · new in 4.6.5)</b></summary>
+<details><summary><b>Miscellaneous Check(12) (`:strict_control`) (156 · new in 4.6.5)</b></summary>
 
 #### Detection method
 
@@ -2012,7 +2011,7 @@ The `:strict_control` process monitors file-read latency, page-fault timing char
 
 </details>
 
-<details><summary><b>Process Scheduling Priority Side Channel (`detectFgetpriority(int, int)`, 159 · new in 4.6.6)</b></summary>
+<details><summary><b>Found Fgetpriority (`detectFgetpriority(int, int)`) (159 · new in 4.6.6)</b></summary>
 
 #### Detection method
 
@@ -2020,7 +2019,7 @@ Two isolated service processes are added: **`:fgp_probe`** (`FgpPriorityProbeSer
 
 #### Solution
 
-- Switch to HMA UID Fake
+Switch to HMA UID Fake
 
 ---
 
@@ -2126,21 +2125,7 @@ If it still reports after uninstalling the model-changing module, it is mostly c
 
 </details>
 
-<details><summary><b>(Optional) Network Verification and Remote Configuration Delivery (`runVerifyIntegrity` / `selfCheckPing`, 158 · new in 4.6.5)</b></summary>
-
-#### Detection method
-
-At runtime, requests dynamic configuration and an encrypted string table (`getUpdateManifestUrl`) from a remote server, and uploads a device-environment summary plus integrity-check results.
-
-#### Solution
-
-- While offline, some detection items that depend on cloud-side rules will not trigger; when re-testing with networking enabled, make sure all the local hiding measures above are in place.
-
----
-
-</details>
-
-<details><summary><b>Second-Stage Device Root Acquisition Check (`detectDeviceRootAcquired2(int)`, 161 · new in 4.6.6)</b></summary>
+<details><summary><b>Device acquired Root permission (2) (`detectDeviceRootAcquired2(int)`) (161 · new in 4.6.6)</b></summary>
 
 #### Detection method
 

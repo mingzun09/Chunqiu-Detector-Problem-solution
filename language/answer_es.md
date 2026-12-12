@@ -1,7 +1,7 @@
 # Soluciones a los problemas del detector Chunqiu (seguimiento de la última versión) — Español
 
 > Versión verificada: 4.6.2 (75) Actualización: 2026-10-21
-> Fusionado: puntos de detección 147–158 de 4.6.5 (78) y 159–163 de 4.6.6 (79) (fecha de fusión 2026-12-12).
+> Fusionado: puntos 147–157 de 4.6.5 (78) y 159–163 de 4.6.6 (79) — 16 puntos; el 158 se eliminó en la fuente revisada (fecha de fusión 2026-12-12).
 > Lista de créditos / Credits: [lista de agradecimientos](/File/Doc/thanks.md) | Solo como referencia; los resultados concretos varían según el dispositivo y el entorno.
 > Algunas entradas incluyen además el «**Método de detección**» (recopilado a partir de pruebas de la comunidad y de la observación del comportamiento; puede diferir de la implementación y sirve solo como referencia para localizar el problema)
 > Enlace del documento: [github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -467,7 +467,7 @@ Por ahora desconocido
 
 </details>
 
-<details><summary><b>Detección de falsificación de propiedades PIF (PifSpoof, 148 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Environment spoofing (148 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -874,7 +874,7 @@ Vuelve a flashear el paquete oficial; o oculta estos dos archivos con PathMask.
 
 </details>
 
-<details><summary><b>Sondas fragmentadas ResourceProbe (P00–P31, 151 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Detección incompleta (151 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -888,7 +888,7 @@ Lanza 33 componentes `ResourceProbeActivity` (componentes de sonda vacíos cuyo 
 
 </details>
 
-<details><summary><b>Proceso de sonda de montaje independiente (libcq_mount_view.so / :nms, 154 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Mount Namespace (`libcq_mount_view.so` / `:nms`) (154 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -897,7 +897,7 @@ Un proceso de servicio independiente `:nms` (`isolatedProcess=true` + `nativeSer
 #### Solución
 
 - **Atención**: LSPosed **no puede inyectar** en `isolatedProcess` (`:nms`, `:msi`, `:apd`); ningún módulo puramente Xposed puede modificar la respuesta de `:nms`.
-- **KSU / APatch**: Debe activarse el desmontaje por defecto para los procesos aislados (Zygisk Next junto con Shamiko / NoHello, o un desmontaje global a nivel de núcleo de `/data/adb` y de los puntos de montaje `overlayfs`/`tmpfs` de los módulos).
+- **KSU / APatch**: debe activarse el desmontaje por defecto para los procesos aislados (Zygisk Next junto con Shamiko / NoHello, o un desmontaje global a nivel de núcleo de `/data/adb` y de los puntos de montaje `overlayfs`/`tmpfs` de los módulos).
 
 ---
 
@@ -1048,7 +1048,7 @@ Tratamiento: comprueba los cambios de namespace que hacen el framework de oculta
 
 </details>
 
-<details><summary><b>Detección de inconsistencia de la vista KernelUid (149 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>UID namespace mismatch for same UID (149 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -1062,7 +1062,7 @@ Compara las vistas de mapeo UID/GID del proceso actual y de sus procesos hijos p
 
 </details>
 
-<details><summary><b>Detección de anomalías en los interruptores de PlatformCompat (150 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Anomalía en los interruptores de PlatformCompat (150 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -1076,7 +1076,7 @@ Lee el estado de los ID de cambio de `PlatformCompat` de Android (marco de compa
 
 </details>
 
-<details><summary><b>Sonda de precarga de Zygote (:apd / nativeZygotePreloadCheck, 155 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Anomalía en el orden de bifurcación de App Zygote (`:apd` / `nativeZygotePreloadCheck`) (155 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -1090,7 +1090,7 @@ Utiliza `AppZygote` de Android (el proceso `:apd`) para ejecutar una comprobaci�
 
 </details>
 
-<details><summary><b>Verificación de integridad de la comunicación Binder de procesos aislados (163 · nuevo en 4.6.6)</b></summary>
+<details><summary><b>Detección incompleta (163 · nuevo en 4.6.6)</b></summary>
 
 #### Método de detección
 
@@ -1235,7 +1235,7 @@ Causado por la modificación de algunos módulos xp; también se puede desinstal
 
 </details>
 
-<details><summary><b>Detección de falsificación de BPF (BpfSpoof, 147 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Falsificación de BPF (147 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -1243,9 +1243,9 @@ Sondea el estado de montaje de los programas eBPF, las características de retor
 
 #### Solución
 
-- **KSU·LKM / KSU·GKI**: Evite los módulos experimentales de ocultación por eBPF que enganchan llamadas al sistema críticas (como `getdents64`, `readlinkat`, `faccessat`); dé prioridad al desmontaje nativo a nivel de núcleo de los puntos de montaje (Umount).
-- **APatch**: Compruebe y desactive los módulos de gancho eBPF de KP (KernelPatch) que no sean necesarios.
-- **LSPosed / Frida**: Enganche la salida JNI correspondiente para que devuelva `0` / `false`.
+- **KSU·LKM / KSU·GKI**: evite los módulos experimentales de ocultación por eBPF que enganchan llamadas al sistema críticas (como `getdents64`, `readlinkat`, `faccessat`); dé prioridad al desmontaje nativo a nivel de núcleo de los puntos de montaje (Umount).
+- **APatch**: compruebe y desactive los módulos de gancho eBPF de KP (KernelPatch) que no sean necesarios.
+- **LSPosed / Frida**: enganche la salida JNI correspondiente para que devuelva `0` / `false`.
 
 ---
 
@@ -1377,7 +1377,7 @@ Este elemento presenta inestabilidad
 
 </details>
 
-<details><summary><b>Detección de integridad en la capa Java (JavaLayer, 153 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Found LSPHook Framework / tabla de funciones JNI enganchada por terceros (Magisk/Zygisk/LSPosed) (153 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -1385,14 +1385,13 @@ En la capa Java/ART verifica el cargador de clases crítico (`ClassLoader`), las
 
 #### Solución
 
-- **LSPosed**: Active la lista blanca estricta (marque solo el ámbito objetivo; nunca marque el marco del sistema ni esta app de detección); use Shamiko / Zygisk Next para ocultar los rastros de inyección de Zygisk.
-- Si es imprescindible enganchar esta app, limite los valores de retorno únicamente en el límite JNI y evite enganchar directamente API Java del sistema de alta frecuencia.
+- ¿Y para qué hookear Chunqiu?
 
 ---
 
 </details>
 
-<details><summary><b>Detección nativa protegida con VMP (CqVmpGate / liblongzevmcq.so, 157 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Detección incompleta (`CqVmpGate` / `liblongzevmcq.so`) (157 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -1406,7 +1405,7 @@ Toda la lógica central de detección se calcula dentro del shell de protección
 
 </details>
 
-<details><summary><b>Detección específica de huellas de Yuki Zygisk (160 · nuevo en 4.6.6)</b></summary>
+<details><summary><b>Yuki Zygisk encontrado (`detectYukiZygisk()`) (160 · nuevo en 4.6.6)</b></summary>
 
 #### Método de detección
 
@@ -1420,7 +1419,7 @@ Realiza un escaneo específico de las características de los segmentos anónimo
 
 </details>
 
-<details><summary><b>Autocomprobación de entorno combinada (reglas ampliadas de CqVmpGate 4.6.6, 162 · nuevo en 4.6.6)</b></summary>
+<details><summary><b>Detección incompleta (162 · nuevo en 4.6.6)</b></summary>
 
 #### Método de detección
 
@@ -1428,7 +1427,7 @@ Junto con los 13,99 MB de segmentos de código protegido añadidos a `liblongzev
 
 #### Solución
 
-¿Y para qué hookear?
+- ¿Y para qué hookear?
 
 ---
 
@@ -1808,7 +1807,7 @@ Usa el módulo de claves y, tras configurarlo, intenta resolverlo
 
 </details>
 
-<details><summary><b>Detección de anomalías en la atestación de claves SOTER (152 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>TEE no fiable (152 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -1816,7 +1815,7 @@ Invoca la cadena de atestación de claves de seguridad / biometría SOTER de Ten
 
 #### Solución
 
-Falso rebloqueo (relock falsificado)
+- Falso rebloqueo (relock falsificado)
 
 ---
 
@@ -1999,7 +1998,7 @@ Ignora esta entrada hasta que el método de detección se corrija o se elimine.
 
 </details>
 
-<details><summary><b>Canal lateral de fuente de fallo de lectura / StrictMode (:strict_control, 156 · nuevo en 4.6.5)</b></summary>
+<details><summary><b>Miscellaneous Check(12) (`:strict_control`) (156 · nuevo en 4.6.5)</b></summary>
 
 #### Método de detección
 
@@ -2013,7 +2012,7 @@ El proceso `:strict_control` monitoriza la latencia de lectura de archivos, las 
 
 </details>
 
-<details><summary><b>Canal lateral de prioridad de planificación de procesos (detectFgetpriority(int, int), 159 · nuevo en 4.6.6)</b></summary>
+<details><summary><b>Fgetpriority encontrado (`detectFgetpriority(int, int)`) (159 · nuevo en 4.6.6)</b></summary>
 
 #### Método de detección
 
@@ -2127,21 +2126,7 @@ Si sigue activándose tras desinstalar el módulo que cambia el dispositivo, en 
 
 </details>
 
-<details><summary><b>(Opcional) Verificación en red y entrega de configuración remota (runVerifyIntegrity / selfCheckPing, 158 · nuevo en 4.6.5)</b></summary>
-
-#### Método de detección
-
-En tiempo de ejecución solicita al servidor remoto la configuración dinámica y la tabla de cadenas cifradas (`getUpdateManifestUrl`), y reporta un resumen del entorno del dispositivo y los resultados de la verificación de integridad.
-
-#### Solución
-
-- Sin conexión, algunos elementos de detección que dependen de reglas en la nube no se activan; al repetir la prueba con conexión debe garantizar que todas las soluciones de ocultación locales anteriores estén en su sitio.
-
----
-
-</details>
-
-<details><summary><b>Segunda verificación de obtención de Root en el dispositivo (detectDeviceRootAcquired2(int), 161 · nuevo en 4.6.6)</b></summary>
+<details><summary><b>Device acquired Root permission (2) (`detectDeviceRootAcquired2(int)`) (161 · nuevo en 4.6.6)</b></summary>
 
 #### Método de detección
 
@@ -2149,7 +2134,7 @@ Sobre el `detectDeviceRootAcquired` original se añade un segundo punto de entra
 
 #### Solución
 
-- **KSU / APatch**: Asegúrese de que la app objetivo está en la lista de no autorizados para Root (política por defecto) y active `Umount modules`; limpie los binarios sospechosos y los sockets residuales en directorios temporales como `/data/local/tmp`.
+- **KSU / APatch**: asegúrese de que la app objetivo está en la lista de no autorizados para Root (política por defecto) y active `Umount modules`; limpie los binarios sospechosos y los sockets residuales en directorios temporales como `/data/local/tmp`.
 
 ---
 

@@ -1,7 +1,7 @@
 # 春秋检测项解决方案（跟进最新版本）中文版
 
 > 核对版本：4.6.2（75）更新：2026-10-21
-> 已并入 4.6.5（78）检测点 147–158、4.6.6（79）检测点 159–163（合并日期 2026-12-12）。
+> 已并入 4.6.5（78）检测点 147–157、4.6.6（79）检测点 159–163（共 16 条；158 已在新版中删除）（合并日期 2026-12-12）。
 > 致谢名单 / Credits：[致谢清单](/File/Doc/thanks.md) ｜ 仅供参考，具体结果因设备/环境而异。
 > 部分条目补充了「**检测方式**」（由社区实测与行为观察整理，可能与实现有偏差，仅供定位问题参考）
 > 文档链接：[github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -467,7 +467,7 @@ resetprop 被修改。
 
 </details>
 
-<details><summary><b>PIF 属性伪造检测（PifSpoof，148 · 4.6.5 新增）</b></summary>
+<details><summary><b>Environment spoofing（148 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -874,7 +874,7 @@ Magic Mount 对系统修改模块挂载生效
 
 </details>
 
-<details><summary><b>ResourceProbe 分片探针（P00–P31，151 · 4.6.5 新增）</b></summary>
+<details><summary><b>检测未完成（151 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -888,7 +888,7 @@ Magic Mount 对系统修改模块挂载生效
 
 </details>
 
-<details><summary><b>独立挂载探针进程（`libcq_mount_view.so` / `:nms`，154 · 4.6.5 新增）</b></summary>
+<details><summary><b>Mount Namespace（`libcq_mount_view.so` / `:nms`）（154 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -1048,7 +1048,7 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 </details>
 
-<details><summary><b>KernelUid 视图不一致检测（149 · 4.6.5 新增）</b></summary>
+<details><summary><b>UID namespace mismatch for same UID（149 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -1076,7 +1076,7 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 </details>
 
-<details><summary><b>Zygote 预加载探针（`:apd` / `nativeZygotePreloadCheck`，155 · 4.6.5 新增）</b></summary>
+<details><summary><b>App Zygote 分叉顺序异常（`:apd` / `nativeZygotePreloadCheck`）（155 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -1090,7 +1090,7 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 </details>
 
-<details><summary><b>隔离进程 Binder 通信完整性校验（163 · 4.6.6 新增）</b></summary>
+<details><summary><b>检测未完成（163 · 4.6.6 新增）</b></summary>
 
 #### 检测方式
 
@@ -1098,7 +1098,7 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 #### 解决办法
 
-切勿使用「墓碑/省电/进程冻结」类模块限制 `com.chunqiunativecheck` 的子进程启动，保持其后台与关联启动权限正常
+- 切勿使用「墓碑/省电/进程冻结」类模块限制 `com.chunqiunativecheck` 的子进程启动，保持其后台与关联启动权限正常
 
 ---
 
@@ -1235,7 +1235,7 @@ KSU 免解（越狱）模式特征，或发现 ksu 相关进程 / 设备（热�
 
 </details>
 
-<details><summary><b>BPF 伪造检测（BpfSpoof，147 · 4.6.5 新增）</b></summary>
+<details><summary><b>BPF 伪造（147 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -1383,7 +1383,7 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 </details>
 
-<details><summary><b>Java 层完整性检测（JavaLayer，153 · 4.6.5 新增）</b></summary>
+<details><summary><b>Found LSPHook Framework / JNI 函数表被第三方 Hook (Magisk/Zygisk/LSPosed)（153 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -1391,14 +1391,13 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 #### 解决办法
 
-- **LSPosed**：启用严格白名单（仅勾选目标作用域，切勿勾选系统框架或本检测 App）；使用 Shamiko / Zygisk Next 隐藏 Zygisk 注入痕迹。
-- 若必须 Hook 本 App，仅在 JNI 边界收敛返回值，避免直接 Hook 系统高频 Java API。
+- 为什么要Hook春秋呢
 
 ---
 
 </details>
 
-<details><summary><b>VMP 化原生检测（`CqVmpGate` / `liblongzevmcq.so`，157 · 4.6.5 新增）</b></summary>
+<details><summary><b>检测未完成（`CqVmpGate` / `liblongzevmcq.so`）（157 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -1412,7 +1411,7 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 </details>
 
-<details><summary><b>Yuki Zygisk 专项指纹检测（`detectYukiZygisk()`，160 · 4.6.6 新增）</b></summary>
+<details><summary><b>找到了Yuki Zygisk （`detectYukiZygisk()`）（160 · 4.6.6 新增）</b></summary>
 
 #### 检测方式
 
@@ -1426,7 +1425,7 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 </details>
 
-<details><summary><b>合并环境自检（`CqVmpGate` 4.6.6 扩容规则，162 · 4.6.6 新增）</b></summary>
+<details><summary><b>检测未完成（`CqVmpGate` 4.6.6 扩容规则）（162 · 4.6.6 新增）</b></summary>
 
 #### 检测方式
 
@@ -1434,7 +1433,7 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 #### 解决办法
 
-为什么要hook呢
+- 为什么要Hook呢
 
 ---
 
@@ -1814,7 +1813,7 @@ TrustedCertificateEntry 读回字节与原始字节不等
 
 </details>
 
-<details><summary><b>SOTER 密钥证明异常检测（152 · 4.6.5 新增）</b></summary>
+<details><summary><b>TEE不可信（152 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -1822,7 +1821,7 @@ TrustedCertificateEntry 读回字节与原始字节不等
 
 #### 解决办法
 
-伪回锁
+- 伪回锁
 
 ---
 
@@ -2006,7 +2005,7 @@ iQoo/Vivo 用户注意：`/apex/com.android.virt/bin/su` 会被命中 → 移走
 
 </details>
 
-<details><summary><b>读故障源 / StrictMode 侧信道（`:strict_control`，156 · 4.6.5 新增）</b></summary>
+<details><summary><b>Miscellaneous Check(12)（`:strict_control`）（156 · 4.6.5 新增）</b></summary>
 
 #### 检测方式
 
@@ -2020,7 +2019,7 @@ iQoo/Vivo 用户注意：`/apex/com.android.virt/bin/su` 会被命中 → 移走
 
 </details>
 
-<details><summary><b>进程调度优先级侧信道（`detectFgetpriority(int, int)`，159 · 4.6.6 新增）</b></summary>
+<details><summary><b>找到了Fgetpriority（`detectFgetpriority(int, int)`）（159 · 4.6.6 新增）</b></summary>
 
 #### 检测方式
 
@@ -2028,7 +2027,7 @@ iQoo/Vivo 用户注意：`/apex/com.android.virt/bin/su` 会被命中 → 移走
 
 #### 解决办法
 
-更换为HMA UID Fake
+- 更换为HMA UID Fake
 
 ---
 
@@ -2134,21 +2133,7 @@ Widevine（`MediaDrm`）报告 `securityLevel = L1`、`openSession()` 抛 `NotPr
 
 </details>
 
-<details><summary><b>（可选）联网校验与远程配置下发（`runVerifyIntegrity` / `selfCheckPing`，158 · 4.6.5 新增）</b></summary>
-
-#### 检测方式
-
-运行期向远端服务器请求动态配置与加密字符串表（`getUpdateManifestUrl`），并上报设备环境摘要与完整性校验结果。
-
-#### 解决办法
-
-- 断网状态下部分依赖云端规则的检测项不会触发；联网复测时需保证上述本地隐藏方案全部就位。
-
----
-
-</details>
-
-<details><summary><b>设备 Root 获取二次校验（`detectDeviceRootAcquired2(int)`，161 · 4.6.6 新增）</b></summary>
+<details><summary><b>Device acquired Root permission (2)（`detectDeviceRootAcquired2(int)`）（161 · 4.6.6 新增）</b></summary>
 
 #### 检测方式
 
