@@ -1,6 +1,6 @@
 # 春秋検出項目ソリューション（最新バージョン対応） — 日本語
 
-> 確認バージョン：4.6.7（80） 更新：2026-12-17
+> 確認バージョン：4.6.6（79） 更新：2026-12-12
 > 謝辞リスト / Credits：[謝辞一覧](/File/Doc/thanks.md) ｜ あくまで参考であり、具体的な結果は端末／環境によって異なります。
 > 一部の項目には「**検出方法**」を補足しています（コミュニティの実測と挙動観察に基づくもので、実装とは異なる可能性があり、問題の切り分けの参考程度です）
 > ドキュメントリンク：[github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -489,15 +489,12 @@ resetprop が改変されている。
 
 マウントグループ ID / peer-group テーブルの連続性を確認します：グループ ID に飛び（例：1,2,3,6,7…）がある、または peer-group テーブルが不一致（隠されたマウントポイントが存在する）ならヒットです。
 
-4.6.7 でエントリ `l1.detectIsolatedPeerGroupAnomaly(int,int)` が新設され、peer-group テーブルとマウントグループの連続性を照合します。ネイティブモジュール内ではこのルールに `peer_table_rule=RETIRED_FALSE_POSITIVE`（`verdict=unavailable: RETIRED_FALSE_POSITIVE`）が付与されており、有効な項目としては報告されません；**エントリと廃止状態は確認済みで、独立した UI タイトルはありません**。
-
 この判定方法では、マウントグループ ID の増加が不連続な場合（例：1,2,3,6,7,8...）に隠れた root 行為があると判定し、逆にマウントグループ ID の増加が連続している場合（例：1,2,3,4,5,6,7...）は正常とします。
 
 Magisk 系が namespace を切り替えるときにこの現象が現れます。KernelSU 系／APatch 系でも、バインドマウント機能を持つ一部のモジュールを使っている場合に現れることがあります。
 
 #### 対策
 
-- ルールは廃止済みのため、個別の対処は不要です。
 - **Magisk 系**：Magisk Alpha を使えば解決します。原理は不明。
 - **Kernel 系／APatch 系**：「メタモジュール」の交換で解決するか、ROOT マネージャーを更新してください。
 
@@ -1081,35 +1078,6 @@ Android の `AppZygote`（`:apd` プロセス）を利用し、アプリプロ�
 
 </details>
 
-<details><summary><b>Zygisk Detected(5)</b></summary>
-
-#### 検出方法
-
-AppZygote 経路で Zygisk の早期注入残留を調べます：`/dev/socket/logdw` から identity/cookie を取得し、fork 後の prepare/parent/child の生存と fd を閉じる順序を観察し、`app_zygote` と `zygisk` の SELinux ドメインを照合します。`q2` で `ZYGISK_AZ_SIGNAL_STRUCT`（プローブ `zygisk_az_signal_struct`）が新設され、実測で `cq:343:Zygisk Detected(5)` が得られています。
-
-関連コンポーネント：`ZygotePreloadEntry` が `appZygotePid` を記録し、`:act_app` サービスは `useAppZygote=true` で起動して pid/ppid/uid/SELinux コンテキストを返します。
-
-#### 対策
-
-- zygisk 実装の更新を待つ
-- `appZygotePid`、親プロセス、SELinux ドメインを偽装しない。
-
-</details>
-
-<details><summary><b>Zygisk Detected(3 / 4)</b></summary>
-
-#### 検出方法
-
-補助サービス `:act_reg` / `:act_sys` / `:act_app` の 3 つが新設され（後者 2 つは isolated、`:act_app` は AppZygote 経由）、Binder を介して各プロセスの pid/ppid/uid/SELinux コンテキスト、`appZygotePid`、token を返し、`n3.o(...)` が集約して照合します。コンテキストが一致しなければヒットとなり、サービスは 20ms 後に自己終了します。
-
-#### 対策
-
-- `ZYGISK_AZ_SIGNAL_STRUCT` と同じ：最新の Zygisk Next / ReZygisk + Shamiko / NoHello。
-- 除外リストで `:act_reg`、`:act_sys`、`:act_app`、`:apd` をカバーする；アプリ隠蔽モジュールでこれらのサービスをブロックしない。
-- 補助サービスの SELinux ドメインや親プロセスを変更しない；アップデート後に再起動して再テストする。
-
-</details>
-
 ## 四、カーネルインターフェース直接呼び出しとアンチデバッグ / アンチインジェクト動作
 
 判定基準は syscall、ptrace、prctl、mincore、seccomp、netlink、socket の戻り値とタイミングから得られ、libc のラッパーを迂回します。
@@ -1255,32 +1223,6 @@ eBPF プログラムのマウント状態、BPF システムコールの戻り�
 
 </details>
 
-<details><summary><b>kernelsu detected (2)</b></summary>
-
-#### 検出方法
-
-`q2` で `KERNELSU_SIDCACHE`（プローブ `ksu_sidcache_behavior`）が新設され、KernelSU の SELinux SID キャッシュとカーネル側の実装挙動を検査します。
-
-#### 対策
-
-- 最新版の KernelSU マネージャーを使用する
-- 古い KPM/LKM や古い隠蔽モジュールの残留をクリーンアップする；カーネルレベルのアンマウントまたは対応する隠蔽モジュールを有効にする。
-
-</details>
-
-<details><summary><b>kernel_wait_behavior（UI 未表示）</b></summary>
-
-#### 検出方法
-
-4.6.7 でプローブ `kernel_wait_behavior` が新設されました。カーネルの `wait` 経路（wait4 / waitid）の挙動特徴を対象とし、カーネルレベルの syscall hook を検出するものと見られます。
-
-#### 対策
-
-- KernelSU / APatch / KernelPatch のカーネルパッチを最新のメンテナンス版に更新する。
-- 待機／スケジューリング経路を hook する KPM、LKM と実験的な syscall hook を停止する；最新の NoHello / Shamiko を使用する。
-
-</details>
-
 ## 五、バイナリとメモリマップの整合性
 
 判定基準は `maps` とディスク上のファイルの照合、ELF ヘッダ／セグメントの解析、JNI 関数テーブルのポインタの帰属です。
@@ -1417,6 +1359,8 @@ Java/ART 層で、重要なクラスローダ（`ClassLoader`）、メソッド�
 
 - なぜ春秋を Hook するのか
 
+</details>
+
 <details><summary><b>Yuki Zygisk が見つかった</b></summary>
 
 #### 検出方法
@@ -1426,31 +1370,6 @@ Java/ART 層で、重要なクラスローダ（`ClassLoader`）、メソッド�
 #### 対策
 
 - 主流のメンテナンスブランチ（**Zygisk Next** や **ReZygisk** など）へ移行し、最新の隠蔽モジュール（Shamiko / NoHello）と併用して、特徴が既に露出しているマイナーな改変版 Zygisk の使用を避けます。
-
-</details>
-
-#### 検出方法
-
-`liblongzevmcq.so` に 13.99 MB の保護コードセグメントが新たに追加され、`detectFgetpriority` と `detectYukiZygisk` が `CqVmpGate` の統合検証に組み込まれ、単一点からのバイパスを防ぎます。
-
-#### 対策
-
-- なぜ Hook するのか
-
----
-
-</details>
-
-<details><summary><b>Nyazygisk Detected</b></summary>
-
-#### 検出方法
-
-`q2` で `NYAZYGISK` が新設され、新規エントリ `l1.detectNyazygiskCfi()`（プローブ `detectNyazygiskCfi`）が NyaZygisk の CFI、メモリ特徴、ロード痕跡を専用スキャンします；結果ラベルは `Nyazygisk Detected`。
-
-#### 対策
-
-- NyaZygisk を停止／アンインストールし、Zygisk Next または ReZygisk の最新版へ移行する。
-- `/data/adb/modules` および残留プロセス／ドライバファイルを削除する；最新の Shamiko / NoHello と併用する；再起動して再テストする。
 
 </details>
 
@@ -1586,34 +1505,6 @@ KSU のホットリブート後に出現（もう一度再起動して解決を�
 IsolPolicy モジュールを使うと出現します。スコープをオフにするかモジュールをアンインストールして解決します。
 
 モジュールだけではなく、例えば旧版 ksu で SELinux 改変の隠蔽を有効にした場合も該当します。関連する root マネージャーの最新 CI に追従してこの問題を解決してください。
-
-</details>
-
-<details><summary><b>apatch_selinux_protocol / apatch_selinux_mapping</b></summary>
-
-#### 検出方法
-
-4.6.7 でプローブ `apatch_selinux_protocol`、`apatch_selinux_mapping` の 2 つが新設され、APatch / KernelPatch の SELinux プロトコルとマッピングの一貫性を検査します。独立した UI タイトルはなく、既存の APatch 項目に統合される可能性があります。
-
-#### 対策
-
-- APatch と KernelPatch を最新に更新し、公式手順に従って boot を再パッチする。
-- 旧版の SELinux hook / APKey_Hide を停止する；最新の NoHello.kpm またはマネージャー内蔵の SELinux 隠蔽に切り替える。
-- `/data/adb` の旧モジュール残留をクリーンアップする；APatch と Magisk/KernelSU の隠蔽モジュールを混用しない；再起動して再テストする。
-
-</details>
-
-<details><summary><b>app_zygote_selinux_oracle</b></summary>
-
-#### 検出方法
-
-プローブ `app_zygote_selinux_oracle` が新設されました：AppZygote 内で `app_zygote → isolated_app` の `dyntransition` 自己検査を行い、raw selinuxfs と libselinux の読み値を相互に照合します（`raw/lib mismatch`、`oracle mismatch`）。同時に、キャリアドメインが `app_zygote` かどうかを検証します。独立した UI タイトルはありません。
-
-#### 対策
-
-- SELinux を enforcing のまま維持し、`app_zygote` ドメインを変更したり独自ドメインを追加したりしない。
-- 旧版の SELinux 変更モジュール（SELinux_Hook.kpm、旧 NoHello、改造 sepolicy）を更新または削除し、マネージャー最新の内蔵隠蔽を有効にする。
-- Root 手法のカーネルパッチをアップグレードする；残留を削除してから再起動して再テストする。
 
 </details>
 
