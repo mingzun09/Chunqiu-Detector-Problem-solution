@@ -1,6 +1,6 @@
 # 春秋检测项解决方案（跟进最新版本）中文版
 
-> 核对版本：4.6.6（79）更新：2026-12-12
+> 核对版本：4.6.7（80）更新：2026-12-17
 > 致谢名单 / Credits：[致谢清单](/File/Doc/thanks.md) ｜ 仅供参考，具体结果因设备/环境而异。
 > 部分条目补充了「**检测方式**」（由社区实测与行为观察整理，可能与实现有偏差，仅供定位问题参考）
 > 文档链接：[github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -491,12 +491,15 @@ resetprop 被修改。
 
 检查挂载组 ID / peer-group 表的连续性：组 ID 出现跳跃（如 1,2,3,6,7…）或 peer-group 表不一致（存在被隐藏的挂载点）即命中。
 
+4.6.7 新增入口 `l1.detectIsolatedPeerGroupAnomaly(int,int)`，比对 peer-group 表与挂载组连续性。原生模块内该规则已标 `peer_table_rule=RETIRED_FALSE_POSITIVE`（`verdict=unavailable: RETIRED_FALSE_POSITIVE`），不会作为有效项上报；**入口与退役状态已确认，无独立 UI 标题**。
+
 在此判断方法中，当挂载组 ID 增长不连续时（例如 1,2,3,6,7,8...）判定为存在隐藏 root 行为；反之，当挂载组 ID 增长连续（例如 1,2,3,4,5,6,7...）则正常。
 
 当 Magisk 系切换 namespace 时将出现此现象，而对于 KernelSU 系/APatch 系，如果使用了某些具有绑定挂载功能的模块也可能出现此现象。
 
 #### 解决办法
 
+- 规则已退役，无需专门处理。
 - **Magisk 系**：使用 Magisk Alpha 可解决，原理未知。
 - **Kernel 系/APatch 系**：尝试更换"元模块"解决或者更新 ROOT 管理器。
 
@@ -1089,6 +1092,35 @@ app_zygote（应用 zygote）内的 fork 顺序探针 —— 用 `/dev/socket/lo
 
 </details>
 
+<details><summary><b>Zygisk Detected(5)</b></summary>
+
+#### 检测方式
+
+在 AppZygote 路径查 Zygisk 早期注入残留：经 `/dev/socket/logdw` 取 identity/cookie，看 fork 后 prepare/parent/child 存活与 fd 关闭顺序，并核对 `app_zygote` 与 `zygisk` 的 SELinux 域。`q2` 新增 `ZYGISK_AZ_SIGNAL_STRUCT`（probe `zygisk_az_signal_struct`），实测 `cq:343:Zygisk Detected(5)`。
+
+相关组件：`ZygotePreloadEntry` 记录 `appZygotePid`；`:act_app` 服务以 `useAppZygote=true` 启动并回传 pid/ppid/uid/SELinux 上下文。
+
+#### 解决办法
+
+- 等待 zygisk 实现更新
+- 不要伪造 `appZygotePid`、父进程或 SELinux 域。
+
+</details>
+
+<details><summary><b>Zygisk Detected(3 / 4)</b></summary>
+
+#### 检测方式
+
+新增三个辅助服务 `:act_reg` / `:act_sys` / `:act_app`（后两者 isolated，`:act_app` 走 AppZygote），经 Binder 回传各进程 pid/ppid/uid/SELinux 上下文、`appZygotePid` 与 token，由 `n3.o(...)` 聚合比对，上下文不一致即命中；服务在 20ms 后自毁。
+
+#### 解决办法
+
+- 同 `ZYGISK_AZ_SIGNAL_STRUCT`：最新 Zygisk Next / ReZygisk + Shamiko / NoHello。
+- 排除列表覆盖 `:act_reg`、`:act_sys`、`:act_app`、`:apd`；不要用应用隐藏模块拦这些服务。
+- 不要改辅助服务的 SELinux 域或父进程；升级后重启复测。
+
+</details>
+
 ## 四、内核接口直调与反调试 / 反注入行为
 
 判据来自 syscall、ptrace、prctl、mincore、seccomp、netlink、socket 的返回值与时序，绕开 libc 包装。
@@ -1236,6 +1268,32 @@ KSU 免解（越狱）模式特征，或发现 ksu 相关进程 / 设备（热�
 
 </details>
 
+<details><summary><b>kernelsu detected (2)</b></summary>
+
+#### 检测方式
+
+`q2` 新增 `KERNELSU_SIDCACHE`（probe `ksu_sidcache_behavior`），检查 KernelSU 的 SELinux SID 缓存与内核侧实现行为。
+
+#### 解决办法
+
+- 使用最新版 KernelSU 管理器
+- 清理旧 KPM/LKM、旧隐藏模块残留；启用内核级卸载或配套隐藏模块。
+
+</details>
+
+<details><summary><b>kernel_wait_behavior（ui暂未出现）</b></summary>
+
+#### 检测方式
+
+4.6.7 新增 probe `kernel_wait_behavior`，指向内核 `wait` 路径（wait4 / waitid）的行为特征，疑似查内核级 syscall hook。
+
+#### 解决办法
+
+- KernelSU / APatch / KernelPatch 内核补丁升级到最新维护版。
+- 停用 hook 等待/调度路径的 KPM、LKM 与实验性 syscall hook；使用最新 NoHello / Shamiko。
+
+</details>
+
 ## 五、二进制与内存映射完整性
 
 判据是 `maps` 与磁盘文件的对照、ELF 头/段解析、JNI 函数表指针归属。
@@ -1380,8 +1438,6 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 
 ---
 
-</details>
-
 <details><summary><b>找到了Yuki Zygisk </b></summary>
 
 #### 检测方式
@@ -1393,6 +1449,31 @@ NativeTest `FindMemory` 的移植（探针 `detectNtMemArgvFrameworkOdex`），�
 - 迁移至主流维护分支（如 **Zygisk Next** 或 **ReZygisk**），配合最新版隐藏模块（Shamiko / NoHello）使用，避免使用特征已暴露的小众改版 Zygisk。
 
 ---
+
+</details>
+
+#### 检测方式
+
+随 `liblongzevmcq.so` 新增 13.99 MB 保护代码段，将 `detectFgetpriority` 与 `detectYukiZygisk` 纳入 `CqVmpGate` 联合校验，防止单点绕过。
+
+#### 解决办法
+
+- 为什么要Hook呢
+
+---
+
+</details>
+
+<details><summary><b>Nyazygisk Detected</b></summary>
+
+#### 检测方式
+
+`q2` 新增 `NYAZYGISK`，新增入口 `l1.detectNyazygiskCfi()`（probe `detectNyazygiskCfi`），对 NyaZygisk 的 CFI、内存特征与加载痕迹做专项扫描；结果标签 `Nyazygisk Detected`。
+
+#### 解决办法
+
+- 停用/卸载 NyaZygisk，迁移到 Zygisk Next 或 ReZygisk 最新版。
+- 清理 `/data/adb/modules` 及残留进程/驱动文件；配合最新 Shamiko / NoHello；重启复测。
 
 </details>
 
@@ -1528,6 +1609,34 @@ KSU热重启后会出现（再重启一次尝试解决
 使用 IsolPolicy 模块后出现，关闭作用域或者卸载模块解决。
 
 并不是只有模块，比如旧版ksu启用了隐藏SELinux修改也算，请尝试跟进相关 root 管理器最新 CI 来解决此问题。
+
+</details>
+
+<details><summary><b>apatch_selinux_protocol / apatch_selinux_mapping</b></summary>
+
+#### 检测方式
+
+4.6.7 新增两个 probe：`apatch_selinux_protocol`、`apatch_selinux_mapping`，检查 APatch / KernelPatch 的 SELinux 协议与映射一致性。无独立 UI 标题，可能并入既有 APatch 条目。
+
+#### 解决办法
+
+- APatch 与 KernelPatch 升级到最新，按官方流程重新修补 boot。
+- 停用旧版 SELinux hook / APKey_Hide；改用最新 NoHello.kpm 或管理器内置 SELinux 隐藏。
+- 清理 `/data/adb` 旧模块残留；不要混用 APatch 与 Magisk/KernelSU 的隐藏模块；重启复测。
+
+</details>
+
+<details><summary><b>app_zygote_selinux_oracle</b></summary>
+
+#### 检测方式
+
+新增 probe `app_zygote_selinux_oracle`：在 AppZygote 内做 `app_zygote → isolated_app` 的 `dyntransition` 自检，并将 raw selinuxfs 与 libselinux 读数互相比对（`raw/lib mismatch`、`oracle mismatch`），同时核验载体域是否为 `app_zygote`。无独立 UI 标题。
+
+#### 解决办法
+
+- 保持 SELinux enforcing，不要修改 `app_zygote` 域或新增自定义域。
+- 更新或移除旧版 SELinux 修改模块（SELinux_Hook.kpm、旧 NoHello、魔改 sepolicy），启用管理器最新内置隐藏。
+- 升级 Root 方案内核补丁；清残留后重启复测。
 
 </details>
 
