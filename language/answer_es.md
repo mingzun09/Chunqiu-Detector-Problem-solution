@@ -1,6 +1,6 @@
 # Soluciones a los problemas del detector Chunqiu (seguimiento de la última versión) — Español
 
-> Versión verificada: 4.6.7 (80) Actualización: 2026-12-17
+> Versión verificada: 4.6.6 (79) Actualización: 2026-12-12
 > Lista de créditos / Credits: [lista de agradecimientos](/File/Doc/thanks.md) | Solo como referencia; los resultados concretos varían según el dispositivo y el entorno.
 > Algunas entradas incluyen además el «**Método de detección**» (recopilado a partir de pruebas de la comunidad y de la observación del comportamiento; puede diferir de la implementación y sirve solo como referencia para localizar el problema)
 > Enlace del documento: [github](https://github.com/mingzun09/Chunqiu-Detector-Problem-solution)
@@ -491,15 +491,12 @@ El criterio son las contradicciones mutuas entre `mountinfo` / `statfs` / `statx
 
 Comprueba la continuidad de la tabla de IDs de grupo de montaje / peer-group: si hay saltos en el ID de grupo (como 1,2,3,6,7…) o la tabla peer-group es inconsistente (hay puntos de montaje ocultos), se activa.
 
-4.6.7 añade la entrada `l1.detectIsolatedPeerGroupAnomaly(int,int)`, que compara la tabla peer-group con la continuidad de los grupos de montaje. En el módulo nativo esta regla ya está marcada como `peer_table_rule=RETIRED_FALSE_POSITIVE` (`verdict=unavailable: RETIRED_FALSE_POSITIVE`), por lo que no se reporta como elemento válido; **la entrada y el estado de retiro están confirmados, sin título UI independiente**.
-
 Con este método de determinación, cuando el ID del grupo de montaje crece de forma discontinua (por ejemplo 1,2,3,6,7,8...) se considera que existe un comportamiento de ocultación de root; al contrario, cuando el ID del grupo de montaje crece de forma continua (por ejemplo 1,2,3,4,5,6,7...) es normal.
 
 Este fenómeno aparece cuando la familia Magisk cambia de namespace, y en la familia KernelSU / la familia APatch también puede aparecer si se usan algunos módulos con función de montaje bind.
 
 #### Solución
 
-- La regla está retirada; no requiere tratamiento específico.
 - **Familia Magisk**: se resuelve usando Magisk Alpha, se desconoce el motivo.
 - **Familia Kernel / familia APatch**: prueba a cambiar el «metamódulo» o a actualizar el gestor de ROOT.
 
@@ -1092,35 +1089,6 @@ El proceso principal establece una verificación de sesión con los cinco proces
 
 </details>
 
-<details><summary><b>Zygisk Detected(5)</b></summary>
-
-#### Método de detección
-
-En la ruta de AppZygote busca restos de la inyección temprana de Zygisk: obtiene identity/cookie mediante `/dev/socket/logdw`, observa la supervivencia de prepare/parent/child y el orden de cierre de los fd tras el fork, y comprueba los dominios SELinux de `app_zygote` y `zygisk`. `q2` añade `ZYGISK_AZ_SIGNAL_STRUCT` (sonda `zygisk_az_signal_struct`), comprobado en la práctica como `cq:343:Zygisk Detected(5)`.
-
-Componentes relacionados: `ZygotePreloadEntry` registra `appZygotePid`; el servicio `:act_app` se inicia con `useAppZygote=true` y devuelve el pid/ppid/uid y el contexto SELinux.
-
-#### Solución
-
-- Esperar a que se actualice la implementación de zygisk
-- No falsifique `appZygotePid`, el proceso padre ni el dominio SELinux.
-
-</details>
-
-<details><summary><b>Zygisk Detected(3 / 4)</b></summary>
-
-#### Método de detección
-
-Se añaden tres servicios auxiliares `:act_reg` / `:act_sys` / `:act_app` (los dos últimos son isolated y `:act_app` pasa por AppZygote); a través de Binder devuelven el pid/ppid/uid y el contexto SELinux de cada proceso, además de `appZygotePid` y el token, y `n3.o(...)` los agrega y compara; si los contextos no coinciden, se activa. Los servicios se autodestruyen a los 20 ms.
-
-#### Solución
-
-- Igual que `ZYGISK_AZ_SIGNAL_STRUCT`: Zygisk Next / ReZygisk más recientes + Shamiko / NoHello.
-- La lista de exclusión debe cubrir `:act_reg`, `:act_sys`, `:act_app`, `:apd`; no use módulos de ocultación de apps para bloquear estos servicios.
-- No modifique el dominio SELinux ni el proceso padre de los servicios auxiliares; tras actualizar, reinicie y vuelva a medir.
-
-</details>
-
 ## IV. Llamadas directas a interfaces del kernel y comportamiento anti-depuración y anti-inyección
 
 El criterio proviene de los valores de retorno y la temporización de syscall, ptrace, prctl, mincore, seccomp, netlink y socket, esquivando el envoltorio de libc.
@@ -1268,32 +1236,6 @@ Sondea el estado de montaje de los programas eBPF, las características de retor
 
 </details>
 
-<details><summary><b>kernelsu detected (2)</b></summary>
-
-#### Método de detección
-
-`q2` añade `KERNELSU_SIDCACHE` (sonda `ksu_sidcache_behavior`), que comprueba la caché de SID de SELinux de KernelSU y el comportamiento de la implementación del lado del kernel.
-
-#### Solución
-
-- Usar la versión más reciente del gestor de KernelSU
-- Limpiar los restos de KPM/LKM antiguos y de módulos de ocultación antiguos; activar la desinstalación a nivel de kernel o el módulo de ocultación correspondiente.
-
-</details>
-
-<details><summary><b>kernel_wait_behavior（ui aún no aparece）</b></summary>
-
-#### Método de detección
-
-4.6.7 añade la sonda `kernel_wait_behavior`, orientada a las características de comportamiento de la ruta `wait` del kernel (wait4 / waitid), que al parecer busca hooks de syscall a nivel de kernel.
-
-#### Solución
-
-- Actualizar el parche de kernel de KernelSU / APatch / KernelPatch a la última versión mantenida.
-- Desactivar KPM, LKM y hooks experimentales de syscall que actúen en la ruta de espera/planificación; usar NoHello / Shamiko más recientes.
-
-</details>
-
 ## V. Integridad de binarios y mapeos de memoria
 
 El criterio es la comparación de `maps` con los archivos en disco, el análisis de cabeceras / segmentos ELF y la pertenencia de los punteros de la tabla de funciones JNI.
@@ -1432,6 +1374,8 @@ En la capa Java/ART verifica el cargador de clases crítico (`ClassLoader`), las
 
 ---
 
+</details>
+
 <details><summary><b>Yuki Zygisk encontrado</b></summary>
 
 #### Método de detección
@@ -1443,31 +1387,6 @@ Realiza un escaneo específico de las características de los segmentos anónimo
 - Migre a una rama de mantenimiento principal (como **Zygisk Next** o **ReZygisk**) y úsela con los módulos de ocultación más recientes (Shamiko / NoHello); evite las versiones modificadas minoritarias de Zygisk cuyas firmas ya están expuestas.
 
 ---
-
-</details>
-
-#### Método de detección
-
-Con `liblongzevmcq.so` se añade un segmento de código protegido de 13.99 MB, que incorpora `detectFgetpriority` y `detectYukiZygisk` a la verificación conjunta de `CqVmpGate` para evitar que se eluda por un único punto.
-
-#### Solución
-
-- ¿Por qué hookear?
-
----
-
-</details>
-
-<details><summary><b>Nyazygisk Detected</b></summary>
-
-#### Método de detección
-
-`q2` añade `NYAZYGISK` y la nueva entrada `l1.detectNyazygiskCfi()` (sonda `detectNyazygiskCfi`), que escanea específicamente la CFI de NyaZygisk, sus características en memoria y los rastros de carga; la etiqueta de resultado es `Nyazygisk Detected`.
-
-#### Solución
-
-- Desactive/desinstale NyaZygisk y migre a la última versión de Zygisk Next o ReZygisk.
-- Limpie `/data/adb/modules` y los procesos/drivers residuales; úselo con Shamiko / NoHello más recientes; reinicie y vuelva a medir.
 
 </details>
 
@@ -1603,34 +1522,6 @@ Compara los rastros de modificación de este proceso (política / inyección / m
 Aparece tras usar el módulo IsolPolicy; se resuelve cerrando el ámbito o desinstalando el módulo.
 
 No se trata solo de módulos: por ejemplo, una versión antigua de ksu con la ocultación de modificaciones de SELinux activada también cuenta; prueba a seguir la última CI del gestor de root correspondiente para resolver este problema.
-
-</details>
-
-<details><summary><b>apatch_selinux_protocol / apatch_selinux_mapping</b></summary>
-
-#### Método de detección
-
-4.6.7 añade dos sondas: `apatch_selinux_protocol`, `apatch_selinux_mapping`, que comprueban la coherencia del protocolo y del mapeo SELinux de APatch / KernelPatch. Sin título UI independiente; puede integrarse en las entradas existentes de APatch.
-
-#### Solución
-
-- Actualizar APatch y KernelPatch a la última versión y volver a parchear el boot según el procedimiento oficial.
-- Desactivar los hooks de SELinux antiguos / APKey_Hide; usar el NoHello.kpm más reciente o la ocultación SELinux integrada en el gestor.
-- Limpiar los restos de módulos antiguos en `/data/adb`; no mezclar módulos de ocultación de APatch con los de Magisk/KernelSU; reiniciar y volver a medir.
-
-</details>
-
-<details><summary><b>app_zygote_selinux_oracle</b></summary>
-
-#### Método de detección
-
-Se añade la sonda `app_zygote_selinux_oracle`: realiza dentro de AppZygote una autocomprobación `app_zygote → isolated_app` de `dyntransition`, y compara las lecturas de raw selinuxfs con las de libselinux (`raw/lib mismatch`, `oracle mismatch`), verificando además si el dominio portador es `app_zygote`. Sin título UI independiente.
-
-#### Solución
-
-- Mantenga SELinux en enforcing y no modifique el dominio `app_zygote` ni añada dominios personalizados.
-- Actualice o elimine los módulos antiguos de modificación de SELinux (SELinux_Hook.kpm, NoHello antiguo, sepolicy modificado) y active la ocultación integrada más reciente del gestor.
-- Actualice el parche de kernel de la solución Root; limpie los restos y reinicie para volver a medir.
 
 </details>
 
